@@ -1,0 +1,32 @@
+# secrets
+.env
+.env.*
+!.env.example
+autopilot/.env
+
+# autopilot run state
+autopilot/logs/
+autopilot/STOP
+
+# python
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# node
+node_modules/
+.next/
+coverage/
+playwright-report/
+test-results/
+.pnpm-store/
+
+# runtime data
+storage/
+work/
+models/
+*.mp4
+!studio/template/**/*.mp4

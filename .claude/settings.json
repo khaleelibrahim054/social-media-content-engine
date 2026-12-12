@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./autopilot/.env)",
+      "Read(./**/.env)",
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Bash(git reset:*)",
+      "Bash(git rebase:*)",
+      "Bash(git tag:*)",
+      "Bash(git clean:*)",
+      "Bash(huggingface-cli download:*)",
+      "Bash(hf download:*)"
+    ]
+  },
+  "env": {
+    "DISABLE_TELEMETRY": "1"
+  }
+}
