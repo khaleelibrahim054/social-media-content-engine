@@ -26,6 +26,17 @@ blocked() {
   exit 2
 }
 
+# Short live progress in the terminal: Claude's messages and each tool it uses (full detail stays in the .jsonl).
+live_view() {
+  jq -R --unbuffered -r '
+    fromjson? | select(.type == "assistant") | .message.content[]? |
+    if .type == "tool_use" then
+      "  → \(.name) \((.input.command // .input.file_path // .input.description // .input.pattern // "") | tostring | gsub("\n"; " ") | .[0:110])"
+    elif .type == "text" and (.text | length) > 0 then
+      "  💬 \(.text | gsub("\n"; " ") | .[0:160])"
+    else empty end'
+}
+
 # run_claude <log-name> <continue:0|1> <prompt>
 run_claude() {
   local name=$1 cont=$2 prompt=$3 out="$LOGS/$1.jsonl" err="$LOGS/$1.err" waits=0
@@ -33,8 +44,8 @@ run_claude() {
     local args=(-p "$prompt" --dangerously-skip-permissions --max-turns "$MAX_TURNS" --output-format stream-json --verbose "${MODEL_ARGS[@]}")
     [[ "$cont" == 1 ]] && args=(-c "${args[@]}")
     log "claude: $name"
-    timeout "$PHASE_TIMEOUT" claude "${args[@]}" >"$out" 2>"$err"
-    local code=$?
+    timeout "$PHASE_TIMEOUT" claude "${args[@]}" 2>"$err" | tee "$out" | live_view
+    local code=${PIPESTATUS[0]}
     if tail -n 5 "$out" "$err" 2>/dev/null | grep -Eqi 'usage limit|rate.?limit|overloaded|"status":429'; then
       waits=$((waits + 1))
       log "usage/rate limit hit — sleeping ${RATE_LIMIT_SLEEP_MIN}m (wait $waits)"
@@ -43,6 +54,10 @@ run_claude() {
       prompt="You were interrupted by a usage limit. Continue exactly where you left off, with the same rules."
       out="$LOGS/$1-resume$waits.jsonl"; err="$LOGS/$1-resume$waits.err"
       continue
+    fi
+    if tail -n 5 "$out" "$err" 2>/dev/null | grep -Eqi 'authentication_error|"api_error_status":40[13]|Failed to authenticate|Invalid API key'; then
+      log "AUTH FAILED — Claude could not sign in (see $err / $out). Fix CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY in autopilot/.env, then run again."
+      exit 3
     fi
     [[ $code -eq 124 ]] && log "claude run timed out after $PHASE_TIMEOUT"
     jq -r 'select(.type=="result") | "result: \(.subtype) turns=\(.num_turns) cost=$\(.total_cost_usd // "n/a")"' "$out" 2>/dev/null | tee -a "$LOGS/loop.log"

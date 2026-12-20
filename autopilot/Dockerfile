@@ -18,13 +18,17 @@ RUN npx -y playwright@latest install-deps chromium && rm -rf /var/lib/apt/lists/
 # Claude Code + pnpm
 RUN npm install -g @anthropic-ai/claude-code && corepack enable && corepack prepare pnpm@latest --activate
 
+RUN mkdir -p /home/node/.claude && chown -R node:node /home/node/.claude
+
 USER node
 WORKDIR /workspace
 
 # uv + Python 3.12 for the API, Chromium for Playwright/HyperFrames
 RUN curl -LsSf https://astral.sh/uv/install.sh | sh \
-    && /home/node/.local/bin/uv python install 3.12 \
-    && npx -y playwright@latest install chromium
+    && /home/node/.local/bin/uv python install 3.12
+
+# Separate layer + retries: the Playwright CDN download is the flakiest step
+RUN for i in 1 2 3 4 5; do npx -y playwright@latest install chromium && exit 0; echo "retry $i"; sleep 10; done; exit 1
 
 RUN git config --global user.name "ml-reels autopilot" \
     && git config --global user.email "autopilot@localhost" \
