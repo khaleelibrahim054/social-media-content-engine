@@ -65,27 +65,14 @@ run_claude() {
   done
 }
 
-while true; do
-  [[ -f autopilot/STOP ]] && { log "STOP file found — stopping."; exit 0; }
-  [[ -f autopilot/BLOCKED.md ]] && { log "autopilot/BLOCKED.md exists — fix it, delete it, run again."; exit 2; }
+# Uncommitted work outside the autopilot's own run state = a phase was interrupted.
+has_wip() { [[ -n "$(git status --porcelain -- . ':!autopilot/logs' ':!autopilot/STOP' ':!autopilot/BLOCKED.md')" ]]; }
+last_ticked() { grep -oP '^- \[x\] \*\*Phase \K[0-9]+' "$PLAN" | tail -n1; }
+committed() { git log --format=%s | grep -q "^Phase $1: "; }
 
-  N=$(next_phase)
-  [[ -z "$N" ]] && { log "All phases done. Next: follow docs/deployment.md on your VPS."; exit 0; }
-  TITLE=$(phase_title "$N")
-  TS=$(date -u +%Y%m%d-%H%M%S)
-  log "=== Phase $N — $TITLE ==="
-
-  run_claude "phase-$N-$TS" 0 "/build-phase $N"
-
-  tries=0
-  until phase_done "$N"; do
-    [[ -f autopilot/BLOCKED.md ]] && blocked "Phase $N: agent wrote BLOCKED.md"
-    tries=$((tries + 1))
-    (( tries > MAX_CONTINUES )) && blocked "Phase $N not finished after $MAX_CONTINUES continue runs."
-    run_claude "phase-$N-$TS-cont$tries" 1 "Phase $N is not finished yet (its checkbox in docs/plan.md is unticked). Continue it with the same rules as /build-phase $N: check what is left against its acceptance items, finish it, run autopilot/verify.sh, and tick it only when everything is met."
-  done
-
-  fixes=0
+# verify (with fix rounds) and commit a ticked phase
+finish_phase() {
+  local N=$1 TITLE=$2 TS=$3 fixes=0
   until autopilot/verify.sh >"$LOGS/verify-latest.log" 2>&1; do
     cp "$LOGS/verify-latest.log" "$LOGS/verify-phase-$N-$TS-fail$fixes.log"
     fixes=$((fixes + 1))
@@ -101,6 +88,44 @@ while true; do
   else
     git commit -qm "Phase $N: $TITLE" && log "committed: Phase $N: $TITLE"
   fi
+}
+
+while true; do
+  [[ -f autopilot/STOP ]] && { log "STOP file found — stopping."; exit 0; }
+  [[ -f autopilot/BLOCKED.md ]] && { log "autopilot/BLOCKED.md exists — fix it, delete it, run again."; exit 2; }
+
+  # Resume case 1: a phase was ticked but the run stopped before verify/commit finished.
+  L=$(last_ticked)
+  if [[ -n "$L" ]] && has_wip && ! committed "$L"; then
+    TS=$(date -u +%Y%m%d-%H%M%S)
+    log "=== Resuming Phase $L — ticked but not committed: verifying and committing ==="
+    finish_phase "$L" "$(phase_title "$L")" "$TS"
+    continue
+  fi
+
+  N=$(next_phase)
+  [[ -z "$N" ]] && { log "All phases done. Next: follow docs/deployment.md on your VPS."; exit 0; }
+  TITLE=$(phase_title "$N")
+  TS=$(date -u +%Y%m%d-%H%M%S)
+
+  # Resume case 2: the phase was interrupted part-way — continue from the files on disk.
+  if has_wip; then
+    log "=== Phase $N — $TITLE (resuming interrupted work) ==="
+    run_claude "phase-$N-$TS-resume" 0 "/build-phase $N — RESUMING: an earlier run of this phase was interrupted. Its uncommitted work is on disk (see git status / git diff HEAD). Do not start over: check what already exists against the phase's acceptance items, keep what is good, finish the rest, run autopilot/verify.sh, and tick it only when everything is met."
+  else
+    log "=== Phase $N — $TITLE ==="
+    run_claude "phase-$N-$TS" 0 "/build-phase $N"
+  fi
+
+  tries=0
+  until phase_done "$N"; do
+    [[ -f autopilot/BLOCKED.md ]] && blocked "Phase $N: agent wrote BLOCKED.md"
+    tries=$((tries + 1))
+    (( tries > MAX_CONTINUES )) && blocked "Phase $N not finished after $MAX_CONTINUES continue runs."
+    run_claude "phase-$N-$TS-cont$tries" 1 "Phase $N is not finished yet (its checkbox in docs/plan.md is unticked). Continue it with the same rules as /build-phase $N: check what is left against its acceptance items, finish it, run autopilot/verify.sh, and tick it only when everything is met."
+  done
+
+  finish_phase "$N" "$TITLE" "$TS"
 
   [[ "$STEP_MODE" == 1 ]] && { log "STEP_MODE — stopping after phase $N. Review, then run autopilot/run.sh again."; exit 0; }
 done

@@ -15,9 +15,17 @@ die() { printf '\n\033[1;31m✗ %s\033[0m\n' "$*" >&2; exit 1; }
 [[ $EUID -ne 0 ]] || die "Run as your normal user (it uses sudo when needed), not as root."
 sudo -v || die "Needs sudo."
 
-say "Installing base packages"
-sudo apt-get update -y
-sudo apt-get install -y ca-certificates curl gnupg git jq acl
+MISSING=()
+for pkg in ca-certificates curl gnupg git jq acl; do
+  dpkg -s "$pkg" >/dev/null 2>&1 || MISSING+=("$pkg")
+done
+if (( ${#MISSING[@]} )); then
+  say "Installing missing packages: ${MISSING[*]}"
+  sudo apt-get update -y
+  sudo apt-get install -y "${MISSING[@]}"
+else
+  say "Base packages already installed"
+fi
 
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
   say "Installing Docker Engine + Compose plugin (official repository)"
@@ -39,7 +47,7 @@ if ! id -nG "$USER" | grep -qw docker; then
 fi
 
 # The builder container runs as user 'node' (uid 1000) and writes into this folder.
-if [[ "$(id -u)" != "1000" ]]; then
+if [[ "$(id -u)" != "1000" ]] && ! getfacl -p "$ROOT" 2>/dev/null | grep -q '^default:user:1000:rwx'; then
   say "Your uid is $(id -u), the container's is 1000 — granting uid 1000 write access to $ROOT"
   sudo setfacl -R -m u:1000:rwX -m d:u:1000:rwX "$ROOT"
 fi
