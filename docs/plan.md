@@ -6,7 +6,7 @@ The progress format below is parsed by the loop — keep the `- [ ] **Phase N �
 
 ---
 
-- [ ] **Phase 0 — Foundation**
+- [x] **Phase 0 — Foundation**
 
 Scaffold `api/` (uv project, package `reels` under `src/`, FastAPI app factory, `config.py`, `clock.py`, container,
 `/health`, structlog, ruff + mypy + pytest config, Alembic wired to async engine, test DB fixture that creates
@@ -23,10 +23,23 @@ Acceptance:
 - `pnpm build` succeeds; the dashboard root renders a placeholder sign-in page using the kit.
 
 Notes:
+- **API (`api/`)**: uv project (Python 3.12), package `reels` with the Stack folder layout; `config.py` (every key, secrets empty),
+  `clock_protocol.py` + `clock.py`, `result.py`, `logging.py` (structlog JSON), `container.py`, `dependencies.py`, `main.py`
+  (`create_app(settings, clock)`, request-id middleware), `/api/v1/health` (`public_route`, DB checked, 503 on failure),
+  `HealthService`/`HealthRepository`/`HealthDto`, enums with `LABELS`, `locales/en.json`, `.env.example`, Alembic (async env,
+  baseline migration `0001` = `citext`), tests: `conftest.py` (creates + migrates `ml_reels_agent_test`), `support/fixed_clock.py`,
+  health, migrations up/down/up, config, clock.
+- **Dashboard (`dashboard/`)**: Next.js 15.5 / React 19 / TS strict / Tailwind 4 / shadcn kit (Button, Input, Label, Card, Icon),
+  SWR, nuqs, RHF + zod, Vitest, ESLint flat config (layering + clock rules), Playwright installed (no tests, no `RUN_IN_VERIFY`),
+  `messages/en.json`, `src/config/environments.ts`, `src/lib/{clock,i18n}.ts`, `src/services/{api,api-routes}.ts`, `/api` rewrite
+  to `API_INTERNAL_URL`, placeholder sign-in page, self-hosted Inter font, tests (i18n, clock, sign-in view).
+- **Assumptions** are in `docs/decisions.md` (Clock Protocol file, baseline migration, ruff excludes the protected convention test,
+  server startup refusals deferred to Phase 2). Dashboard pins: TypeScript ~5.9, ESLint ^9, @types/node ^22 (newer majors broke tooling).
+- **Owner on the VPS**: nothing for this phase.
 
 ---
 
-- [ ] **Phase 1 — Data model, auth, RBAC, audit**
+- [x] **Phase 1 — Data model, auth, RBAC, audit**
 
 All tables from spec §3 with models (one per file), repositories, Alembic migration(s), indexes, check constraints
 from `Limits`, audit trigger (`db/triggers.sql` applied by migration). Auth per CLAUDE.md (argon2, sessions, CSRF,
@@ -42,6 +55,23 @@ Acceptance:
 - verify green.
 
 Notes:
+
+Built (all in `api/`; dashboard untouched):
+- **Data model**: all spec §3 tables plus `password_reset_tokens` — models one per file in `src/reels/db/models/`, base columns via `db/base.py::Entity`,
+  migration `alembic/versions/20261220_0002_data_model.py` (read and edited by hand: indexes on every FK/filter column, check constraints from
+  `constants/limits.py`, partial unique indexes for `jobs.dedupe_key` and live role names) and `db/triggers.sql` (audit_log append-only trigger, applied by the migration).
+- **Enums/constants**: `enums/` (user status, actor kind, role key, reel status, job type/status, feedback source, plan item source, approval action, each with LABELS),
+  `constants/permissions.py`, `audit_actions.py`, `routes.py`, `error_statuses.py`, `scenarios.py`; new settings for lockout, rate limit, reset TTL and argon2 cost.
+- **Layers**: `repositories/` (+ `UnitOfWork`), `services/` (auth, user, role, audit, scenario), `domain/` (auth policy, redaction, permissions, passwords, e-mail),
+  `auth/` (actor, dependencies `require_permission`, hasher, tokens, rate limiter), `dtos/`, `routers/` (auth, me, users, roles + permissions catalogue, audit + CSV),
+  `errors.py`/`messages.py` (`{errorKey, message}`), `cli.py` (`create-admin`, `seed-scenarios`), `container.py`/`main.py` wiring.
+- **Tests** (`api/tests/`): `services/` (auth, users/roles, audit, scenarios), `api/test_auth_api.py`, `domain/`, `test_schema.py`, `test_cli.py`; the DB is emptied before each test.
+- **Review fixes**: only an Owner can hand out the Owner role; a password reset retires all older reset links; disabling a user records a reason; audit entity types are an enum.
+
+Assumptions: see the 2026-12-20 rows in `docs/decisions.md` (UnitOfWork, roles seeded by service, reset-link delivery by the Owner, in-memory rate limiter, camelCase JSON).
+Known gaps (logged, not built): rate limiter keys on the socket IP — when Caddy fronts the API, proxy headers must be trusted (the deployment phase);
+a locked account answers `auth.locked` (reveals the account exists after repeated failures; the failure count is not throttled per account).
+Owner must check on the VPS: nothing yet — first run `uv run alembic upgrade head` then `uv run reels create-admin <email>`.
 
 ---
 

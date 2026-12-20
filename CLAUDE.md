@@ -353,7 +353,7 @@ autopilot/verify.sh
 
 ## State
 
-**Done:** Kit set up — rules, spec, plan, convention tests, autopilot runner. No application code yet.
-**Next:** Phase 0 — Foundation (see `docs/plan.md`).
+**Done:** Kit set up. Phase 0 — Foundation: `api/` skeleton (config, clock, container, `/api/v1/health`, Alembic, test DB fixture) and `dashboard/` skeleton (kit, config, i18n, clock, api service, placeholder sign-in). Phase 1 — Data model (all spec §3 tables), auth (sessions, CSRF, lockout, reset tokens), RBAC (Owner/Reviewer), audit (append-only), users/roles/audit routers, `create-admin` and `seed-scenarios` CLI.
+**Next:** Phase 2 — Reel domain, jobs runner, scheduler, integrations skeleton (see `docs/plan.md`).
 **Known, unaddressed:** Live integrations (Mozhi model, Telegram, Instagram, Claude runtime auth) are verified only on
 the VPS by the owner, following `docs/deployment.md`.

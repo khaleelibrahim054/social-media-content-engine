@@ -1,0 +1,12 @@
+{
+  "app.name": "Malayalam Reels Agent",
+  "app.tagline": "Plan, voice and approve Malayalam reels.",
+  "auth.email": "Email",
+  "auth.email.invalid": "Enter a valid email address.",
+  "auth.error.generic": "Sign-in failed. Try again.",
+  "auth.password": "Password",
+  "auth.password.required": "Enter your password.",
+  "auth.submit": "Sign in",
+  "auth.submitting": "Signing in...",
+  "auth.title": "Sign in"
+}

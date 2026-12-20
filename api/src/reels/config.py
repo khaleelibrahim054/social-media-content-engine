@@ -1,0 +1,108 @@
+"""The only reader of the environment: every key the code reads, with its default (secrets: empty)."""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+from reels.enums.app_env import AppEnv
+from reels.enums.integration_mode import IntegrationMode
+from reels.enums.late_approval_policy import LateApprovalPolicy
+from reels.enums.storage_backend import StorageBackend
+
+SERVER_FORBIDDEN_ENVS = frozenset({AppEnv.STAGING, AppEnv.PRODUCTION})
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+
+    # core
+    app_env: AppEnv = AppEnv.LOCAL
+    public_base_url: str = "http://localhost:3000"
+    log_level: str = "INFO"
+    database_url: str = "postgresql+asyncpg://reels:reels@localhost:5432/ml_reels_agent_dev"
+    test_database_url: str = "postgresql+asyncpg://reels:reels@localhost:5432/ml_reels_agent_test"
+    app_secret_key: str = ""
+    app_encryption_key: str = ""
+    session_ttl_hours: int = 168
+    max_failed_logins: int = 5
+    lockout_minutes: int = 15
+    login_rate_limit_attempts: int = 10
+    login_rate_limit_window_sec: int = 60
+    reset_token_ttl_minutes: int = 60
+    argon2_time_cost: int = 3
+    argon2_memory_kib: int = 65536
+    argon2_parallelism: int = 4
+
+    # integration modes
+    agent_mode: IntegrationMode = IntegrationMode.FAKE
+    tts_mode: IntegrationMode = IntegrationMode.FAKE
+    renderer_mode: IntegrationMode = IntegrationMode.FAKE
+    telegram_mode: IntegrationMode = IntegrationMode.FAKE
+    instagram_mode: IntegrationMode = IntegrationMode.FAKE
+    storage_mode: IntegrationMode = IntegrationMode.FAKE
+
+    # storage
+    storage_backend: StorageBackend = StorageBackend.LOCAL
+    storage_dir: str = "storage"
+    s3_bucket: str = ""
+    s3_region: str = ""
+    s3_endpoint_url: str = ""
+    aws_access_key_id: str = ""
+    aws_secret_access_key: str = ""
+
+    # agent (Claude Code CLI)
+    anthropic_api_key: str = ""
+    claude_code_oauth_token: str = ""
+    agent_timeout_sec: int = 900
+    agent_max_turns: int = 40
+
+    # tts / renderer / studio
+    tts_server_url: str = "http://localhost:8100"
+    tts_model_version: str = "mozhi-v1"
+    render_timeout_sec: int = 900
+    work_dir: str = "work"
+    studio_dir: str = "../studio"
+
+    # telegram
+    telegram_bot_token: str = ""
+    telegram_allowed_chat_ids: str = ""
+    telegram_max_video_mb: int = 48
+
+    # instagram
+    ig_graph_version: str = "v21.0"
+    ig_poll_sec: int = 10
+    ig_token_refresh_days: int = 10
+
+    # scheduler and jobs
+    scheduler_tick_sec: int = 30
+    job_backoff_base_sec: int = 30
+    generate_concurrency: int = 1
+    work_dir_retention_days: int = 7
+    media_retention_days: int = 90
+
+    # runtime-editable defaults (overridden by app_settings rows)
+    generate_lead_hours: int = 24
+    remind_before_hours: int = 3
+    late_approval_policy: LateApprovalPolicy = LateApprovalPolicy.NEXT_FREE_SLOT
+    min_planned_ahead: int = 3
+    plan_weekday: int = 6
+    plan_horizon_days: int = 14
+    metrics_interval_hours: int = 6
+    metrics_window_days: int = 30
+    tts_voices: str = "Thara"
+    tts_emotions: str = "neutral,happy,sad,angry"
+    scene_padding_sec: float = 0.4
+
+    # tts-server
+    hf_token: str = ""
+    mozhi_backend: str = "onnx"
+    mozhi_model_dir: str = "models/mozhi"
+
+    @property
+    def is_server(self) -> bool:
+        return self.app_env not in {AppEnv.LOCAL, AppEnv.DEVELOPMENT, AppEnv.TESTING}
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
