@@ -15,6 +15,9 @@ ERROR_STATUS_BY_SUFFIX: dict[str, int] = {
     "csrf": http.HTTPStatus.FORBIDDEN,
     "account_disabled": http.HTTPStatus.FORBIDDEN,
     "system_locked": http.HTTPStatus.CONFLICT,
+    "stale_version": http.HTTPStatus.CONFLICT,
+    "illegal": http.HTTPStatus.CONFLICT,
+    "not_approved": http.HTTPStatus.CONFLICT,
     "already_disabled": http.HTTPStatus.CONFLICT,
 }
 DEFAULT_ERROR_STATUS = http.HTTPStatus.BAD_REQUEST

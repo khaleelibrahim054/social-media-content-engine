@@ -17,7 +17,8 @@ from reels.dtos.error import ErrorDto
 from reels.errors import ApiError
 from reels.logging import configure_logging
 from reels.messages import message_for
-from reels.routers import audit, auth, health, roles, users
+from reels.routers import audit, auth, health, jobs, pages, plans, reels, roles, users
+from reels.routers import settings as settings_router
 
 
 def create_app(settings: Settings | None = None, clock: Clock | None = None) -> FastAPI:
@@ -51,7 +52,18 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         body = ErrorDto(error_key=error.error_key, message=message_for(error.error_key))
         return JSONResponse(body.model_dump(by_alias=True), status_code=error.status_code)
 
-    for router in (health.router, auth.router, users.router, roles.router, audit.router):
+    for router in (
+        health.router,
+        auth.router,
+        users.router,
+        roles.router,
+        audit.router,
+        pages.router,
+        plans.router,
+        reels.router,
+        jobs.router,
+        settings_router.router,
+    ):
         app.include_router(router, prefix=API_PREFIX)
     return app
 

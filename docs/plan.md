@@ -93,6 +93,20 @@ Acceptance:
 
 Notes:
 
+Built (all in `api/`; dashboard untouched):
+- **Domain** (`domain/`): `reel_workflow.py` (state machine §5, events in `enums/reel_event.py`), `slots.py`, `page_profile.py`, `runtime_settings.py`, `job_policy.py`, `token_cipher.py`, `timefmt.py`.
+- **Repositories**: new jobs (enqueue with `ON CONFLICT` on the active-dedupe index, `SKIP LOCKED` claim), settings, approval tokens, metrics; pages/plans/reels extended; all on `UnitOfWork`.
+- **Services** (`services/`): `ReelService` (create, approve, comment, reschedule, drop, retry, regenerate + reads/calendar/media), `ReelLifecycleService` (job-side transitions incl. the approval gate in `begin_publish`), `ReelTransitioner`, `PageService`, `PlanService`, `SettingsService`, `JobService`, `SchedulerService` (one method per §6 rule), `NotificationService`, `PublishService` (idempotent), `GenerationService` and `PlanningService` (skeletons, see decisions), `InstagramMaintenanceService`, `StorageCleanupService`, `JobFailureService`.
+- **Jobs** (`jobs/`): one handler per `JobType`, `registry.py`, `runner.py` (timeout, backoff, Dead/Failed, stale recovery, concurrency), `scheduler.py`; CLI `reels worker` and `reels scheduler`.
+- **Integrations** (`integrations/<name>/client.py|models.py|fake.py`): agent, tts, renderer, telegram, instagram, storage Protocols + Fakes, `Disabled` stand-in for `Off`; container selection by mode; `startup_checks.py` refusal rules.
+- **Routers**: pages (assets, slots, test-instagram/telegram), plans, reels (+ media, calendar), jobs, settings, `/health/integrations`.
+- **DB**: migration `0003` (jobs indexes). **Locale**: all new keys. **Settings**: new keys in `config.py` and `.env.example`.
+- **Tests**: `tests/domain` (workflow, slots, runtime settings), `tests/services` (reel service, approval gate, scheduler per rule, runner, page, generation flow, startup checks), `tests/integrations`, `tests/api/test_phase2_api.py`.
+
+Assumptions: see the 2026-12-20 "Autopilot assumption" rows added to `docs/decisions.md` for this phase.
+Known gaps: no live clients yet (Live mode refuses to start until Phases 3–5); `/health/integrations` shows modes only; planning summaries are empty until Phase 6.
+Owner must check on the VPS: nothing yet.
+
 ---
 
 - [ ] **Phase 3 — Studio template and generation pipeline**

@@ -1,6 +1,7 @@
-"""Command line: `reels create-admin` and `reels seed-scenarios` (worker, scheduler, bot come later)."""
+"""Command line: `reels create-admin`, `seed-scenarios`, `worker` and `scheduler` (the bot comes later)."""
 
 import asyncio
+import signal
 from collections.abc import Awaitable, Callable
 from typing import Annotated
 
@@ -61,3 +62,40 @@ def seed_scenarios() -> None:
         typer.echo(f"Demo reviewer: {summary.reviewer_email}")
 
     _run(work)
+
+
+def _serve(run: Callable[[Container, asyncio.Event], Awaitable[None]]) -> None:
+    """Runs a long-lived loop until SIGINT/SIGTERM asks it to stop."""
+
+    async def main() -> None:
+        container = Container(get_settings(), SystemClock())
+        stop = asyncio.Event()
+        loop = asyncio.get_running_loop()
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            loop.add_signal_handler(sig, stop.set)
+        try:
+            await run(container, stop)
+        finally:
+            await container.close()
+
+    asyncio.run(main())
+
+
+@app.command("worker")
+def worker(loops: Annotated[int, typer.Option(help="Jobs to run in parallel in this process")] = 1) -> None:
+    """Run the job worker (claims and runs outbox jobs)."""
+
+    async def run(container: Container, stop: asyncio.Event) -> None:
+        await container.job_runner().run_forever(stop, loops)
+
+    _serve(run)
+
+
+@app.command("scheduler")
+def scheduler() -> None:
+    """Run the scheduler (enqueues due work every SCHEDULER_TICK_SEC)."""
+
+    async def run(container: Container, stop: asyncio.Event) -> None:
+        await container.scheduler_loop().run_forever(stop)
+
+    _serve(run)

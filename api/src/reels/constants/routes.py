@@ -22,5 +22,37 @@ PERMISSIONS_PATH = "/permissions"
 AUDIT_PATH = "/audit"
 AUDIT_EXPORT_PATH = "/audit/export"
 
+HEALTH_INTEGRATIONS_PATH = "/health/integrations"
+
+PAGES_PATH = "/pages"
+PAGE_PATH = "/pages/{page_id}"
+PAGE_ASSETS_PATH = "/pages/{page_id}/assets"
+PAGE_ASSET_PATH = "/pages/{page_id}/assets/{name}"
+PAGE_SLOTS_PATH = "/pages/{page_id}/slots"
+PAGE_SLOT_PATH = "/pages/{page_id}/slots/{slot_id}"
+PAGE_TEST_INSTAGRAM_PATH = "/pages/{page_id}/test-instagram"
+PAGE_TEST_TELEGRAM_PATH = "/pages/{page_id}/test-telegram"
+
+PAGE_PLAN_PATH = "/pages/{page_id}/plan"
+PAGE_PLAN_GENERATE_PATH = "/pages/{page_id}/plan/generate"
+PLAN_ITEM_PATH = "/plan-items/{item_id}"
+
+REELS_PATH = "/reels"
+REEL_PATH = "/reels/{reel_id}"
+REEL_APPROVE_PATH = "/reels/{reel_id}/approve"
+REEL_COMMENT_PATH = "/reels/{reel_id}/comment"
+REEL_RESCHEDULE_PATH = "/reels/{reel_id}/reschedule"
+REEL_DROP_PATH = "/reels/{reel_id}/drop"
+REEL_RETRY_PATH = "/reels/{reel_id}/retry"
+REEL_REGENERATE_PATH = "/reels/{reel_id}/regenerate"
+REEL_MEDIA_PATH = "/reels/{reel_id}/versions/{version}/media"
+CALENDAR_PATH = "/calendar"
+
+JOBS_PATH = "/jobs"
+JOB_RETRY_PATH = "/jobs/{job_id}/retry"
+SETTINGS_PATH = "/settings"
+
 SESSION_COOKIE_NAME = "reels_session"
 CSRF_HEADER_NAME = "X-CSRF-Token"
+
+DASHBOARD_REEL_PATH = "/reels/{reel_id}"

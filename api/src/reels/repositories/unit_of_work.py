@@ -5,13 +5,17 @@ from typing import Self
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from reels.clock_protocol import Clock
+from reels.repositories.approval_token_repository import ApprovalTokenRepository
 from reels.repositories.audit_repository import AuditRepository
+from reels.repositories.job_repository import JobRepository
+from reels.repositories.metrics_repository import MetricsRepository
 from reels.repositories.page_repository import PageRepository
 from reels.repositories.plan_repository import PlanRepository
 from reels.repositories.reel_repository import ReelRepository
 from reels.repositories.reset_token_repository import ResetTokenRepository
 from reels.repositories.role_repository import RoleRepository
 from reels.repositories.session_repository import SessionRepository
+from reels.repositories.settings_repository import SettingsRepository
 from reels.repositories.user_repository import UserRepository
 
 
@@ -28,6 +32,10 @@ class UnitOfWork:
     pages: PageRepository
     plan_items: PlanRepository
     reels: ReelRepository
+    jobs: JobRepository
+    settings: SettingsRepository
+    approval_tokens: ApprovalTokenRepository
+    metrics: MetricsRepository
 
     def __init__(self, session_factory: async_sessionmaker[AsyncSession], clock: Clock) -> None:
         self._session_factory = session_factory
@@ -45,6 +53,10 @@ class UnitOfWork:
         self.pages = PageRepository(session, self._clock)
         self.plan_items = PlanRepository(session, self._clock)
         self.reels = ReelRepository(session, self._clock)
+        self.jobs = JobRepository(session, self._clock)
+        self.settings = SettingsRepository(session, self._clock)
+        self.approval_tokens = ApprovalTokenRepository(session, self._clock)
+        self.metrics = MetricsRepository(session, self._clock)
         return self
 
     async def __aexit__(

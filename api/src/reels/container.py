@@ -1,5 +1,9 @@
 """Builds repositories, services and integrations; the only module that picks live or fake by mode."""
 
+import asyncio
+from pathlib import Path
+from typing import cast
+
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from reels.auth.password_hasher import PasswordHasher
@@ -9,20 +13,90 @@ from reels.config import Settings
 from reels.constants.limits import HEALTH_DB_TIMEOUT_SEC
 from reels.db.session import create_engine, create_session_factory
 from reels.domain.auth_policy import AuthPolicy
+from reels.domain.job_policy import JobPolicies
+from reels.domain.runtime_settings import RuntimeSettings
+from reels.domain.token_cipher import TokenCipher
+from reels.enums.integration_mode import IntegrationMode
+from reels.integrations.agent.client import AgentClient
+from reels.integrations.agent.fake import FakeAgent
+from reels.integrations.disabled import Disabled
+from reels.integrations.instagram.client import InstagramClient
+from reels.integrations.instagram.fake import FakeInstagram
+from reels.integrations.renderer.client import RendererClient
+from reels.integrations.renderer.fake import FakeRenderer
+from reels.integrations.storage.client import StorageClient
+from reels.integrations.storage.fake import FakeStorage
+from reels.integrations.telegram.client import TelegramClient
+from reels.integrations.telegram.fake import FakeTelegram
+from reels.integrations.tts.client import TtsClient
+from reels.integrations.tts.fake import FakeTts
+from reels.jobs.registry import build_registry
+from reels.jobs.runner import JobRunner, Sleep
+from reels.jobs.scheduler import SchedulerLoop
 from reels.repositories.health_repository import HealthRepository
 from reels.repositories.unit_of_work import UnitOfWork
 from reels.services.audit_service import AuditService
 from reels.services.auth_service import AuthService
+from reels.services.generation_service import GenerationService
 from reels.services.health_service import HealthService
+from reels.services.instagram_maintenance_service import InstagramMaintenanceService
+from reels.services.job_enqueuer import JobEnqueuer
+from reels.services.job_failure_service import JobFailureService
+from reels.services.job_service import JobService
+from reels.services.notification_service import NotificationService
+from reels.services.page_service import PageService
+from reels.services.plan_service import PlanService
+from reels.services.planning_service import PlanningService
+from reels.services.publish_service import PublishService
+from reels.services.reel_lifecycle_service import ReelLifecycleService
+from reels.services.reel_service import ReelService
+from reels.services.reel_transitioner import ReelTransitioner
 from reels.services.role_service import RoleService
 from reels.services.scenario_service import ScenarioService
+from reels.services.scheduler_service import SchedulerService
+from reels.services.settings_service import SettingsService
+from reels.services.slot_finder import SlotFinder
+from reels.services.storage_cleanup_service import StorageCleanupService
 from reels.services.user_service import UserService
+from reels.startup_checks import StartupError, ensure_startup_ok
+
+
+def _split(value: str) -> list[str]:
+    return [part.strip() for part in value.split(",") if part.strip()]
+
+
+def runtime_defaults(settings: Settings) -> RuntimeSettings:
+    """The runtime-editable settings as the environment defines them (before `app_settings` overrides)."""
+    return RuntimeSettings(
+        generate_lead_hours=settings.generate_lead_hours,
+        remind_before_hours=settings.remind_before_hours,
+        late_approval_policy=settings.late_approval_policy,
+        min_planned_ahead=settings.min_planned_ahead,
+        plan_weekday=settings.plan_weekday,
+        plan_horizon_days=settings.plan_horizon_days,
+        metrics_interval_hours=settings.metrics_interval_hours,
+        metrics_window_days=settings.metrics_window_days,
+        tts_voices=_split(settings.tts_voices),
+        tts_emotions=_split(settings.tts_emotions),
+        scene_padding_sec=settings.scene_padding_sec,
+    )
+
+
+def _pick[T](name: str, mode: IntegrationMode, fake: type[T]) -> T:
+    """The integration for a mode: the Fake, a Disabled stand-in (Off), or a refusal (no live client yet)."""
+    if mode is IntegrationMode.FAKE:
+        return fake()
+    if mode is IntegrationMode.OFF:
+        return cast(T, Disabled(name))
+    raise StartupError(f"{name.upper()}_MODE is Live but the live {name} client is not built yet")
 
 
 class Container:
     def __init__(self, settings: Settings, clock: Clock, engine: AsyncEngine | None = None) -> None:
+        ensure_startup_ok(settings)
         self.settings = settings
         self.clock = clock
+        self.sleep: Sleep = asyncio.sleep
         self.engine = engine or create_engine(settings.database_url)
         self.session_factory: async_sessionmaker[AsyncSession] = create_session_factory(self.engine)
         self._hasher = PasswordHasher(
@@ -39,6 +113,24 @@ class Container:
         self._limiter = LoginRateLimiter(
             clock, settings.login_rate_limit_attempts, settings.login_rate_limit_window_sec
         )
+        self.agent: AgentClient = _pick("agent", settings.agent_mode, FakeAgent)
+        self.tts: TtsClient = _pick("tts", settings.tts_mode, FakeTts)
+        self.renderer: RendererClient = _pick("renderer", settings.renderer_mode, FakeRenderer)
+        self.telegram: TelegramClient = _pick("telegram", settings.telegram_mode, FakeTelegram)
+        self.instagram: InstagramClient = _pick("instagram", settings.instagram_mode, FakeInstagram)
+        self.storage: StorageClient = _pick("storage", settings.storage_mode, FakeStorage)
+        self._cipher = TokenCipher(settings.app_encryption_key)
+        self._policies = JobPolicies(
+            job_timeout_sec=settings.job_timeout_sec,
+            generate_timeout_sec=settings.generate_job_timeout_sec,
+            publish_timeout_sec=settings.publish_job_timeout_sec,
+            max_attempts=settings.job_max_attempts,
+            backoff_base_sec=settings.job_backoff_base_sec,
+            generate_concurrency=settings.generate_concurrency,
+        )
+        self._enqueuer = JobEnqueuer(clock, self._policies)
+        self._transitioner = ReelTransitioner(clock)
+        self._slots = SlotFinder(settings.slot_search_days)
 
     def unit_of_work(self) -> UnitOfWork:
         return UnitOfWork(self.session_factory, self.clock)
@@ -62,6 +154,141 @@ class Container:
         return ScenarioService(
             self.unit_of_work, self.clock, self._hasher, self.role_service(), self.settings.is_server
         )
+
+    def integration_modes(self) -> dict[str, IntegrationMode]:
+        s = self.settings
+        return {
+            "agent": s.agent_mode,
+            "tts": s.tts_mode,
+            "renderer": s.renderer_mode,
+            "telegram": s.telegram_mode,
+            "instagram": s.instagram_mode,
+            "storage": s.storage_mode,
+        }
+
+    def settings_service(self) -> SettingsService:
+        return SettingsService(self.unit_of_work, self.clock, runtime_defaults(self.settings))
+
+    def page_service(self) -> PageService:
+        return PageService(
+            self.unit_of_work,
+            self.clock,
+            self.settings_service(),
+            self.storage,
+            self.instagram,
+            self.telegram,
+            self._cipher,
+            _split(self.settings.brand_fonts),
+            self.settings.media_url_ttl_sec,
+        )
+
+    def plan_service(self) -> PlanService:
+        return PlanService(self.unit_of_work, self.clock, self._enqueuer)
+
+    def reel_service(self) -> ReelService:
+        return ReelService(
+            self.unit_of_work,
+            self.clock,
+            self.settings_service(),
+            self._transitioner,
+            self._enqueuer,
+            self._slots,
+            self.storage,
+            self.settings.media_url_ttl_sec,
+        )
+
+    def reel_lifecycle_service(self) -> ReelLifecycleService:
+        return ReelLifecycleService(self.unit_of_work, self.clock, self._transitioner, self._enqueuer)
+
+    def job_service(self) -> JobService:
+        return JobService(self.unit_of_work, self.clock, self._policies)
+
+    def scheduler_service(self) -> SchedulerService:
+        return SchedulerService(
+            self.unit_of_work,
+            self.clock,
+            self.settings_service(),
+            self._enqueuer,
+            self._slots,
+            self.settings.ig_token_refresh_days,
+        )
+
+    def notification_service(self) -> NotificationService:
+        return NotificationService(
+            self.unit_of_work,
+            self.clock,
+            self.telegram,
+            self.storage,
+            self.settings.public_base_url,
+            self.settings.approval_token_ttl_hours,
+        )
+
+    def publish_service(self) -> PublishService:
+        return PublishService(
+            self.reel_lifecycle_service(),
+            self.instagram,
+            self.storage,
+            self._cipher,
+            self.sleep,
+            self.settings.ig_poll_sec,
+            self.settings.ig_poll_max_attempts,
+            self.settings.ig_media_url_ttl_sec,
+        )
+
+    def generation_service(self) -> GenerationService:
+        return GenerationService(
+            self.reel_lifecycle_service(),
+            self.agent,
+            self.clock,
+            Path(self.settings.work_dir),
+            self.settings.agent_timeout_sec,
+        )
+
+    def planning_service(self) -> PlanningService:
+        return PlanningService(
+            self.unit_of_work,
+            self.clock,
+            self.settings_service(),
+            self.agent,
+            Path(self.settings.work_dir),
+            self.settings.agent_timeout_sec,
+        )
+
+    def instagram_maintenance_service(self) -> InstagramMaintenanceService:
+        return InstagramMaintenanceService(self.unit_of_work, self.clock, self.instagram, self._cipher)
+
+    def storage_cleanup_service(self) -> StorageCleanupService:
+        return StorageCleanupService(
+            self.unit_of_work,
+            self.clock,
+            self.storage,
+            Path(self.settings.work_dir),
+            self.settings.work_dir_retention_days,
+            self.settings.media_retention_days,
+        )
+
+    def job_failure_service(self) -> JobFailureService:
+        return JobFailureService(self.reel_lifecycle_service(), self.notification_service())
+
+    def job_runner(self) -> JobRunner:
+        handlers = build_registry(
+            self.planning_service(),
+            self.generation_service(),
+            self.notification_service(),
+            self.publish_service(),
+            self.instagram_maintenance_service(),
+            self.storage_cleanup_service(),
+        )
+        return JobRunner(
+            self.job_service(),
+            handlers,
+            self.job_failure_service(),
+            self._policies,
+            self.settings.job_poll_sec,
+        )
+
+    def scheduler_loop(self) -> SchedulerLoop:
+        return SchedulerLoop(self.scheduler_service(), self.settings.scheduler_tick_sec)
 
     async def close(self) -> None:
         await self.engine.dispose()

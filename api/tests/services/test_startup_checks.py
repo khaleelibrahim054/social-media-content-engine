@@ -1,0 +1,63 @@
+import pytest
+
+from reels.config import Settings
+from reels.container import Container
+from reels.enums.app_env import AppEnv
+from reels.enums.integration_mode import IntegrationMode
+from reels.startup_checks import StartupError, ensure_startup_ok, startup_problems
+
+GOOD_SERVER = {
+    "app_env": AppEnv.PRODUCTION,
+    "app_secret_key": "s3cr3t-value-9f8a7b",
+    "app_encryption_key": "pJ9vQ0yq0yXQmZ3m0k2cV8mVbK2nWk4n3q8Uq3m0b1A=",
+    "public_base_url": "https://reels.khaleel.app",
+}
+
+
+def test_production_with_fake_modes_refuses_to_start() -> None:
+    settings = Settings(**GOOD_SERVER)  # type: ignore[arg-type]
+    with pytest.raises(StartupError) as error:
+        ensure_startup_ok(settings)
+    assert "AGENT_MODE is Fake on a server" in str(error.value)
+    assert len([p for p in startup_problems(settings) if "Fake" in p]) == 6
+
+
+def test_container_refuses_to_build_on_a_server_with_fakes() -> None:
+    with pytest.raises(StartupError):
+        Container(Settings(**GOOD_SERVER), clock=None)  # type: ignore[arg-type,call-overload]
+
+
+def test_placeholder_secrets_and_localhost_are_refused() -> None:
+    off = {
+        f"{n}_mode": IntegrationMode.OFF
+        for n in ("agent", "tts", "renderer", "telegram", "instagram", "storage")
+    }
+    settings = Settings(app_env=AppEnv.STAGING, app_secret_key="change-me", app_encryption_key="", **off)  # type: ignore[arg-type]
+    problems = " ".join(startup_problems(settings))
+    assert "APP_SECRET_KEY" in problems and "APP_ENCRYPTION_KEY" in problems and "localhost" in problems
+
+
+def test_a_clean_server_config_passes() -> None:
+    off = {
+        f"{n}_mode": IntegrationMode.OFF
+        for n in ("agent", "tts", "renderer", "telegram", "instagram", "storage")
+    }
+    assert startup_problems(Settings(**GOOD_SERVER, **off)) == []  # type: ignore[arg-type]
+
+
+def test_live_modes_need_their_secrets_even_locally() -> None:
+    settings = Settings(
+        _env_file=None,
+        app_env=AppEnv.LOCAL,
+        agent_mode=IntegrationMode.LIVE,
+        telegram_mode=IntegrationMode.LIVE,
+        anthropic_api_key="",
+        claude_code_oauth_token="",
+        telegram_bot_token="",
+    )
+    problems = " ".join(startup_problems(settings))
+    assert "AGENT_MODE is Live" in problems and "TELEGRAM_BOT_TOKEN" in problems
+
+
+def test_fake_is_fine_locally() -> None:
+    assert startup_problems(Settings(app_env=AppEnv.TESTING)) == []

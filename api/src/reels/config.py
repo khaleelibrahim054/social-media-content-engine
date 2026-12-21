@@ -72,11 +72,18 @@ class Settings(BaseSettings):
     ig_graph_version: str = "v21.0"
     ig_poll_sec: int = 10
     ig_token_refresh_days: int = 10
+    ig_poll_max_attempts: int = 90
+    ig_media_url_ttl_sec: int = 10800
 
     # scheduler and jobs
     scheduler_tick_sec: int = 30
     job_backoff_base_sec: int = 30
     generate_concurrency: int = 1
+    job_poll_sec: int = 2
+    job_timeout_sec: int = 600
+    generate_job_timeout_sec: int = 3600
+    publish_job_timeout_sec: int = 1800
+    job_max_attempts: int = 3
     work_dir_retention_days: int = 7
     media_retention_days: int = 90
 
@@ -91,7 +98,13 @@ class Settings(BaseSettings):
     metrics_window_days: int = 30
     tts_voices: str = "Thara"
     tts_emotions: str = "neutral,happy,sad,angry"
-    scene_padding_sec: float = 0.4
+    scene_padding_sec: float = 0.3
+
+    # lookups and horizons
+    brand_fonts: str = "Manjari,Noto Sans Malayalam"
+    slot_search_days: int = 28
+    media_url_ttl_sec: int = 3600
+    approval_token_ttl_hours: int = 72
 
     # tts-server
     hf_token: str = ""

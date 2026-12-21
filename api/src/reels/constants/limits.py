@@ -30,3 +30,32 @@ APPROVAL_TOKEN_LENGTH = 16
 
 # audit
 AUDIT_EXPORT_MAX_ROWS = 50_000
+
+# pages and plans
+TEXT_LONG_MAX_LENGTH = 1000
+HASHTAG_MAX_COUNT = 15
+SLUG_PATTERN = r"^[a-z0-9]+(?:-[a-z0-9]+)*$"
+ASSET_NAME_PATTERN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$"
+ASSET_MAX_BYTES = 10 * 1024 * 1024
+ASSET_CONTENT_TYPES = {"image/png": ".png", "image/jpeg": ".jpg", "image/webp": ".webp"}
+PLAN_ITEM_TEXT_MAX_LENGTH = 1000
+
+# publishing
+IG_PUBLISH_LIMIT_PER_DAY = 100
+
+# jobs
+JOB_BACKOFF_MAX_SEC = 6 * 3600
+JOB_ERROR_MAX_LENGTH = 2000
+JOB_STALE_GRACE_SEC = 60
+
+# telegram
+TELEGRAM_CAPTION_MAX_LENGTH = 1024
+
+# service result keys that mean "nothing to do" for a job (the reel moved on) rather than a failure
+JOB_SKIP_KEYS = frozenset({"reels.job.skipped", "notify.skipped"})
+
+# error text kept in last_error / messages / logs
+LAST_ERROR_MAX_LENGTH = 2000
+ERROR_TEXT_MAX_LENGTH = 500
+AGENT_OUTPUT_PREVIEW_LENGTH = 300
+JOB_CLAIM_LOCK_KEY = 7_204_001  # Postgres advisory lock id that serialises job claims

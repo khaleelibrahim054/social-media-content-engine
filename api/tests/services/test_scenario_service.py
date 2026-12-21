@@ -1,12 +1,10 @@
-from reels.config import Settings
 from reels.constants import scenarios as qa
 from reels.container import Container
-from reels.enums.app_env import AppEnv
 from reels.enums.plan_item_source import PlanItemSource
 from reels.enums.reel_status import ReelStatus
 from reels.enums.role_key import RoleKey
 from reels.result import Err, Ok
-from tests.support.fixed_clock import FixedClock
+from reels.services.scenario_service import ScenarioService
 
 
 async def test_seed_creates_the_qa_page_with_slots_plan_items_and_every_reel_status(
@@ -40,12 +38,9 @@ async def test_seed_creates_a_working_reviewer_demo_account_and_is_idempotent(co
     assert [r.system_key for r in login.value.me.user.roles] == [RoleKey.REVIEWER]
 
 
-async def test_seed_refuses_on_a_server(settings: Settings, clock: FixedClock) -> None:
-    from reels.container import Container as C
-
-    prod = settings.model_copy(update={"app_env": AppEnv.PRODUCTION})
-    container = C(prod, clock)
-    try:
-        assert await container.scenario_service().seed() == Err("seed.refused_on_server")
-    finally:
-        await container.close()
+async def test_seed_refuses_on_a_server(container: Container) -> None:
+    # A server container refuses to start with Fakes, so build the service with the server flag.
+    service = ScenarioService(
+        container.unit_of_work, container.clock, container._hasher, container.role_service(), True
+    )
+    assert await service.seed() == Err("seed.refused_on_server")
