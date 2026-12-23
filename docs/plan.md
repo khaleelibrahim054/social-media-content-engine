@@ -75,7 +75,7 @@ Owner must check on the VPS: nothing yet — first run `uv run alembic upgrade h
 
 ---
 
-- [ ] **Phase 2 — Reel domain, jobs runner, scheduler, integrations skeleton**
+- [x] **Phase 2 — Reel domain, jobs runner, scheduler, integrations skeleton**
 
 `domain/reel_workflow.py` (state machine §5), `domain/slots.py`, `ReelService` (approve, comment, reschedule, drop,
 retry, regenerate, create from plan item), `PageService`, `PlanService`, `SettingsService` (app_settings with config
