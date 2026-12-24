@@ -67,7 +67,15 @@ class NotificationService:
                 ],
             )
             await uow.commit()
-        text = self._caption(reel, page, version, stored.caption, stored.hashtags, stored.changes_summary)
+        text = self._caption(
+            reel,
+            page,
+            version,
+            stored.caption,
+            stored.hashtags,
+            stored.changes_summary,
+            stored.check_problems,
+        )
         chat_id = page.telegram_chat_id
         assert chat_id is not None
         key = stored.preview_key or stored.video_key
@@ -182,6 +190,7 @@ class NotificationService:
         caption: str,
         hashtags: list[str],
         changes: str | None,
+        problems: list[str],
     ) -> str:
         lines = [
             message_for("telegram.approval_title").format(title=reel.title, page=page.name, version=version),
@@ -192,4 +201,6 @@ class NotificationService:
         ]
         if changes:
             lines += ["", message_for("telegram.approval_changes").format(changes=changes)]
+        if problems:
+            lines += ["", message_for("telegram.approval_problems").format(problems="; ".join(problems))]
         return "\n".join(lines).strip()[:TELEGRAM_CAPTION_MAX_LENGTH]

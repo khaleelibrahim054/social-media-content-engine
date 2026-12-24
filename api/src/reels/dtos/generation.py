@@ -10,6 +10,7 @@ class GeneratedMedia(CamelModel):
     """Where a generated version's files are in storage (all empty until the render step exists)."""
 
     durations: dict[str, Any] = {}
+    check_problems: list[str] = []
     video_key: str | None = None
     preview_key: str | None = None
     thumbnail_key: str | None = None

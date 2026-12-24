@@ -1,9 +1,11 @@
 """The only reader of the environment: every key the code reads, with its default (secrets: empty)."""
 
+import os
 from functools import lru_cache
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from reels.constants.generation import CHILD_ENV_PASSTHROUGH
 from reels.enums.app_env import AppEnv
 from reels.enums.integration_mode import IntegrationMode
 from reels.enums.late_approval_policy import LateApprovalPolicy
@@ -59,7 +61,9 @@ class Settings(BaseSettings):
     # tts / renderer / studio
     tts_server_url: str = "http://localhost:8100"
     tts_model_version: str = "mozhi-v1"
+    tts_timeout_sec: int = 300
     render_timeout_sec: int = 900
+    fake_render_size_divisor: int = 1
     work_dir: str = "work"
     studio_dir: str = "../studio"
 
@@ -98,6 +102,7 @@ class Settings(BaseSettings):
     metrics_window_days: int = 30
     tts_voices: str = "Thara"
     tts_emotions: str = "neutral,happy,sad,angry"
+    tts_styles: str = "news"
     scene_padding_sec: float = 0.3
 
     # lookups and horizons
@@ -110,6 +115,21 @@ class Settings(BaseSettings):
     hf_token: str = ""
     mozhi_backend: str = "onnx"
     mozhi_model_dir: str = "models/mozhi"
+
+    @staticmethod
+    def render_process_env() -> dict[str, str]:
+        """Environment for the HyperFrames render: a short allow-list, no secrets."""
+        return {k: v for k in CHILD_ENV_PASSTHROUGH if (v := os.environ.get(k)) is not None}
+
+    def agent_process_env(self) -> dict[str, str]:
+        """Environment for `claude`: the allow-list plus its own credential and nothing else. The agent reads
+        user-written comments and runs with permissions skipped, so no other secret may be visible to it."""
+        env = self.render_process_env()
+        if self.claude_code_oauth_token:
+            env["CLAUDE_CODE_OAUTH_TOKEN"] = self.claude_code_oauth_token
+        elif self.anthropic_api_key:
+            env["ANTHROPIC_API_KEY"] = self.anthropic_api_key
+        return env
 
     @property
     def is_server(self) -> bool:

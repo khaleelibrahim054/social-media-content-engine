@@ -1,0 +1,29 @@
+/* Self-hosted Malayalam fonts (SIL OFL). Never load fonts from the internet. */
+@font-face {
+  font-family: "Manjari";
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+  src: url("manjari-malayalam-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Manjari";
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+  src: url("manjari-malayalam-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Noto Sans Malayalam";
+  font-weight: 400;
+  font-style: normal;
+  font-display: block;
+  src: url("noto-sans-malayalam-malayalam-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Noto Sans Malayalam";
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+  src: url("noto-sans-malayalam-malayalam-700-normal.woff2") format("woff2");
+}

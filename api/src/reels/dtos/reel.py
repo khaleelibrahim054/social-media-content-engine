@@ -27,6 +27,7 @@ class ReelVersionDto(CamelModel):
     caption: str
     hashtags: list[str]
     durations: dict[str, Any]
+    check_problems: list[str]
     video_key: str | None
     preview_key: str | None
     thumbnail_key: str | None

@@ -109,7 +109,7 @@ Owner must check on the VPS: nothing yet.
 
 ---
 
-- [ ] **Phase 3 — Studio template and generation pipeline**
+- [x] **Phase 3 — Studio template and generation pipeline**
 
 `studio/template/`: HyperFrames project via `npx hyperframes init` (pin the version), adapted to 1080×1920 @ 30 fps
 with brand CSS variables, self-hosted Malayalam fonts (copy woff2 files from the npm packages
@@ -131,6 +131,16 @@ Acceptance:
 - verify green.
 
 Notes:
+
+Built:
+- **Studio template** (`studio/template/`): `npx hyperframes@0.10.69 init` (portrait), pinned in `package.json`; `brand.css` (brand slots, safe area 250/400 px, hidden guides), `fonts/` (Manjari + Noto Sans Malayalam woff2 from `@fontsource`, `fonts.css`), `vendor/gsap.min.js` (self-hosted), `components/caption.{css,js}` (caption, accent bar, logo end card), a 2-scene Malayalam sample `index.html`. **Agent** (`studio/agent/`): runtime `CLAUDE.md` (+ template notes), the four commands, and the four needed HyperFrames skills (`skills-lock.json`).
+- **API**: `domain/script_schema.py`, `domain/scene_audio.py`; `services/generation_service.py` (full §7 pipeline), `generation_workdir.py`, `generation_log.py`, `voice_service.py` (scene audio cache), `storage_keys.py`; `integrations/media/` (ffmpeg: duration, padded concat, frames, preview compress), `integrations/process.py` (process-group kill), `agent/live.py`, `renderer/live.py`, `tts/live.py`; `repositories/scene_audio_repository.py`; migration `0004` (`reel_versions.check_problems`); `constants/generation.py`; settings `TTS_STYLES`, `TTS_TIMEOUT_SEC`, `FAKE_RENDER_SIZE_DIVISOR`; locale keys; container wiring.
+- **tts-server** (`tts-server/`): FastAPI `/health`, `/voices`, `/synthesize`; `mozhi_adapter.py` is the only Mozhi file (ONNX/torch, lazy imports); number normalisation (`normalise.py`, `number_words.py`); 58 tests with the adapter mocked.
+- **Tests**: `tests/services/test_generation_pipeline.py` (MP4 + 3 thumbnails + durations, voice padding, cache reuse on regenerate, script retry, frame-check retry, failures), `tests/domain/test_script_schema.py`, `tests/integrations/{test_media_tools,test_live_clients,test_render_template}.py` (fake `claude`/`npm` on PATH: success, non-zero exit, invalid JSON, timeout kills the group), `tests/test_studio.py`.
+- **Review fixes**: allow-listed subprocess environments, voice/asset validation, orphan-media cleanup, stale preview, compose retry failure handling.
+
+Assumptions: see the 2026-12-24 rows in `docs/decisions.md`. Not built here: Live storage client and the signed media route (Phase 5).
+Owner must check on the VPS: `npx hyperframes` can render (Chromium deps, first render downloads the pinned CLI — pre-install it in the studio-runner image, Phase 9); Mozhi model download and `/synthesize` quality (Malayalam sandhi forms in `tts-server/tests/test_normalise.py` should be read by a native speaker); `claude -p` runs with the agent credential; one Live reel end to end.
 
 ---
 

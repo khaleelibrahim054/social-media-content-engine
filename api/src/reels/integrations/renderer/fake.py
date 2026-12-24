@@ -8,7 +8,10 @@ from reels.integrations.errors import IntegrationError
 class FakeRenderer:
     """Renders a ffmpeg test pattern (with the voice track, if present) instead of HyperFrames."""
 
-    def __init__(self) -> None:
+    def __init__(self, size_divisor: int = 1) -> None:
+        """`size_divisor` shrinks the 1080x1920 frame (tests use 4 to keep ffmpeg quick)."""
+        self._width = 1080 // size_divisor
+        self._height = 1920 // size_divisor
         self.calls: list[tuple[Path, Path]] = []
 
     @staticmethod
@@ -26,10 +29,19 @@ class FakeRenderer:
         out_path.parent.mkdir(parents=True, exist_ok=True)
         duration = self._duration(project_dir)
         voice = project_dir.parent / "audio" / "voice.wav"
-        args = ["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=size=1080x1920:rate=30"]
+        args = [
+            "ffmpeg",
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "lavfi",
+            "-i",
+            f"testsrc2=size={self._width}x{self._height}:rate=30",
+        ]
         if voice.exists():
             args += ["-i", str(voice)]
-        args += ["-t", f"{duration:.3f}", "-c:v", "libx264", "-pix_fmt", "yuv420p"]
+        args += ["-t", f"{duration:.3f}", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p"]
         if voice.exists():
             args += ["-c:a", "aac", "-af", "apad"]
         args.append(str(out_path))

@@ -20,6 +20,7 @@ from reels.result import Err, Ok, Result
 from reels.services.audit_entries import audit_entry
 from reels.services.page_mapping import page_dto, slot_dto
 from reels.services.settings_service import SettingsService
+from reels.services.storage_keys import page_asset_key
 
 
 class PageService:
@@ -154,7 +155,7 @@ class PageService:
             return Err("pages.not_found")
         names: list[str] = list(page.profile.get("assets", []))
         assets = [
-            AssetDto(name=n, url=await self._storage.signed_url(_asset_key(page_id, n), self._asset_ttl))
+            AssetDto(name=n, url=await self._storage.signed_url(page_asset_key(page_id, n), self._asset_ttl))
             for n in names
         ]
         return Ok(assets)
@@ -174,7 +175,7 @@ class PageService:
             page = await uow.pages.get(page_id)
             if page is None:
                 return Err("pages.not_found")
-            key = _asset_key(page_id, name)
+            key = page_asset_key(page_id, name)
             await self._storage.put(key, data, content_type)
             assets = [a for a in page.profile.get("assets", []) if a != name] + [name]
             await uow.pages.update(page_id, profile={**page.profile, "assets": assets})
@@ -195,7 +196,7 @@ class PageService:
             assets: list[str] = list(page.profile.get("assets", []))
             if name not in assets:
                 return Err("pages.asset_not_found")
-            await self._storage.delete(_asset_key(page_id, name))
+            await self._storage.delete(page_asset_key(page_id, name))
             await uow.pages.update(
                 page_id, profile={**page.profile, "assets": [a for a in assets if a != name]}
             )
@@ -308,7 +309,3 @@ class PageService:
                 audit_entry(actor, AuditAction.PAGE_INTEGRATION_TESTED, AuditEntity.PAGE, page_id, data)
             )
             await uow.commit()
-
-
-def _asset_key(page_id: uuid.UUID, name: str) -> str:
-    return f"pages/{page_id}/assets/{name}"

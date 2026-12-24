@@ -53,6 +53,7 @@ extend-exclude = ["alembic/versions", "tests/test_conventions.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "ASYNC"]
+ignore = ["ASYNC240"]  # small work-dir file IO inside async steps is intended (see docs/decisions.md)
 
 [tool.mypy]
 python_version = "3.12"

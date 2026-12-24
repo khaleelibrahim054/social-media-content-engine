@@ -1,0 +1,60 @@
+/* Brand slots: the agent overrides ONLY these variables from page.json (colours, font). */
+:root {
+  --brand-primary: #ff6b35;
+  --brand-secondary: #ffd166;
+  --brand-ground: #14110f;
+  --brand-ink: #ffffff;
+  --brand-font: "Manjari", "Noto Sans Malayalam", sans-serif;
+
+  /* Safe area: nothing important in the top 250 px or the bottom 400 px of the 1080x1920 frame. */
+  --safe-top: 250px;
+  --safe-bottom: 400px;
+  --safe-side: 72px;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html,
+body {
+  width: 1080px;
+  height: 1920px;
+  overflow: hidden;
+  background: var(--brand-ground);
+  font-family: var(--brand-font);
+}
+
+[lang="ml"] {
+  line-height: 1.6; /* Malayalam conjuncts need room */
+}
+
+/* Safe-area guides: hidden in every render. Add class "show-guides" to <body> while designing. */
+.safe-guides {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1000;
+}
+body.show-guides .safe-guides {
+  display: block;
+}
+.safe-guides::before,
+.safe-guides::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: rgba(255, 0, 0, 0.18);
+}
+.safe-guides::before {
+  top: 0;
+  height: var(--safe-top);
+}
+.safe-guides::after {
+  bottom: 0;
+  height: var(--safe-bottom);
+}

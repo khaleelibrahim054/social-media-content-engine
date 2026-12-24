@@ -1,6 +1,7 @@
 """Builds repositories, services and integrations; the only module that picks live or fake by mode."""
 
 import asyncio
+from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
@@ -19,17 +20,22 @@ from reels.domain.token_cipher import TokenCipher
 from reels.enums.integration_mode import IntegrationMode
 from reels.integrations.agent.client import AgentClient
 from reels.integrations.agent.fake import FakeAgent
+from reels.integrations.agent.live import LiveAgent
 from reels.integrations.disabled import Disabled
 from reels.integrations.instagram.client import InstagramClient
 from reels.integrations.instagram.fake import FakeInstagram
+from reels.integrations.media.client import MediaTools
+from reels.integrations.media.ffmpeg import FfmpegTools
 from reels.integrations.renderer.client import RendererClient
 from reels.integrations.renderer.fake import FakeRenderer
+from reels.integrations.renderer.live import LiveRenderer
 from reels.integrations.storage.client import StorageClient
 from reels.integrations.storage.fake import FakeStorage
 from reels.integrations.telegram.client import TelegramClient
 from reels.integrations.telegram.fake import FakeTelegram
 from reels.integrations.tts.client import TtsClient
 from reels.integrations.tts.fake import FakeTts
+from reels.integrations.tts.live import LiveTts
 from reels.jobs.registry import build_registry
 from reels.jobs.runner import JobRunner, Sleep
 from reels.jobs.scheduler import SchedulerLoop
@@ -38,6 +44,7 @@ from reels.repositories.unit_of_work import UnitOfWork
 from reels.services.audit_service import AuditService
 from reels.services.auth_service import AuthService
 from reels.services.generation_service import GenerationService
+from reels.services.generation_workdir import WorkdirBuilder
 from reels.services.health_service import HealthService
 from reels.services.instagram_maintenance_service import InstagramMaintenanceService
 from reels.services.job_enqueuer import JobEnqueuer
@@ -58,6 +65,7 @@ from reels.services.settings_service import SettingsService
 from reels.services.slot_finder import SlotFinder
 from reels.services.storage_cleanup_service import StorageCleanupService
 from reels.services.user_service import UserService
+from reels.services.voice_service import VoiceService
 from reels.startup_checks import StartupError, ensure_startup_ok
 
 
@@ -82,13 +90,18 @@ def runtime_defaults(settings: Settings) -> RuntimeSettings:
     )
 
 
-def _pick[T](name: str, mode: IntegrationMode, fake: type[T]) -> T:
-    """The integration for a mode: the Fake, a Disabled stand-in (Off), or a refusal (no live client yet)."""
+def _pick[T](
+    name: str, mode: IntegrationMode, fake: Callable[[], T], live: Callable[[], T] | None = None
+) -> T:
+    """The integration for a mode: the Fake, a Disabled stand-in (Off), the Live client, or a refusal (no live
+    client is built yet)."""
     if mode is IntegrationMode.FAKE:
         return fake()
     if mode is IntegrationMode.OFF:
         return cast(T, Disabled(name))
-    raise StartupError(f"{name.upper()}_MODE is Live but the live {name} client is not built yet")
+    if live is None:
+        raise StartupError(f"{name.upper()}_MODE is Live but the live {name} client is not built yet")
+    return live()
 
 
 class Container:
@@ -113,9 +126,25 @@ class Container:
         self._limiter = LoginRateLimiter(
             clock, settings.login_rate_limit_attempts, settings.login_rate_limit_window_sec
         )
-        self.agent: AgentClient = _pick("agent", settings.agent_mode, FakeAgent)
-        self.tts: TtsClient = _pick("tts", settings.tts_mode, FakeTts)
-        self.renderer: RendererClient = _pick("renderer", settings.renderer_mode, FakeRenderer)
+        self.agent: AgentClient = _pick(
+            "agent",
+            settings.agent_mode,
+            FakeAgent,
+            lambda: LiveAgent(settings.agent_process_env(), settings.agent_max_turns),
+        )
+        self.tts: TtsClient = _pick(
+            "tts",
+            settings.tts_mode,
+            FakeTts,
+            lambda: LiveTts(settings.tts_server_url, settings.tts_timeout_sec),
+        )
+        self.renderer: RendererClient = _pick(
+            "renderer",
+            settings.renderer_mode,
+            lambda: FakeRenderer(settings.fake_render_size_divisor),
+            lambda: LiveRenderer(settings.render_process_env(), settings.render_timeout_sec),
+        )
+        self.media: MediaTools = FfmpegTools()
         self.telegram: TelegramClient = _pick("telegram", settings.telegram_mode, FakeTelegram)
         self.instagram: InstagramClient = _pick("instagram", settings.instagram_mode, FakeInstagram)
         self.storage: StorageClient = _pick("storage", settings.storage_mode, FakeStorage)
@@ -235,13 +264,29 @@ class Container:
             self.settings.ig_media_url_ttl_sec,
         )
 
+    def voice_service(self) -> VoiceService:
+        return VoiceService(
+            self.unit_of_work, self.tts, self.storage, self.media, self.settings.tts_model_version
+        )
+
     def generation_service(self) -> GenerationService:
+        styles = _split(self.settings.tts_styles)
+        workdirs = WorkdirBuilder(
+            Path(self.settings.studio_dir), Path(self.settings.work_dir), self.storage, styles
+        )
         return GenerationService(
             self.reel_lifecycle_service(),
+            self.settings_service(),
+            workdirs,
+            self.voice_service(),
             self.agent,
+            self.renderer,
+            self.media,
+            self.storage,
             self.clock,
-            Path(self.settings.work_dir),
             self.settings.agent_timeout_sec,
+            self.settings.telegram_max_video_mb,
+            styles,
         )
 
     def planning_service(self) -> PlanningService:
