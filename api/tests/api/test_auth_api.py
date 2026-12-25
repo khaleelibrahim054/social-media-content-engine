@@ -158,3 +158,22 @@ async def test_audit_endpoint_and_csv_export(client: httpx.AsyncClient, containe
 
 async def test_health_stays_public(client: httpx.AsyncClient) -> None:
     assert (await client.get(f"{P}/health")).status_code == 200
+
+
+async def test_telegram_link_code_is_issued_to_the_signed_in_user_and_works_once(
+    client: httpx.AsyncClient, container: Container
+) -> None:
+    user = await make_user(container)
+    body = await _sign_in(client)
+    assert (await client.post(f"{P}/me/telegram-link")).status_code == 403  # CSRF header missing
+    response = await client.post(f"{P}/me/telegram-link", headers={CSRF_HEADER_NAME: body["csrfToken"]})
+    assert response.status_code == 201
+    code = response.json()["code"]
+    assert response.json()["expiresAt"]
+    linked = await container.telegram_link_service().link(code, 555, 1)
+    assert linked.value.id == user.id  # type: ignore[union-attr]
+    assert await _count(container, AuditAction.TELEGRAM_LINK_CODE_ISSUED) == 1
+
+
+async def test_telegram_link_code_needs_a_session(client: httpx.AsyncClient) -> None:
+    assert (await client.post(f"{P}/me/telegram-link")).status_code == 401

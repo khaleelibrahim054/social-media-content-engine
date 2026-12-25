@@ -50,6 +50,10 @@ JOB_STALE_GRACE_SEC = 60
 
 # telegram
 TELEGRAM_CAPTION_MAX_LENGTH = 1024
+TELEGRAM_TEXT_MAX_LENGTH = 4096
+TELEGRAM_LIST_MAX_ITEMS = 20  # reels shown by /status and /queue
+TELEGRAM_LINK_CODE_BYTES = 6
+RESCHEDULE_SHIFT_DAYS = 1  # the "+1 day" button
 
 # service result keys that mean "nothing to do" for a job (the reel moved on) rather than a failure
 JOB_SKIP_KEYS = frozenset({"reels.job.skipped", "notify.skipped"})

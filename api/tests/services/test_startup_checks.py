@@ -61,3 +61,13 @@ def test_live_modes_need_their_secrets_even_locally() -> None:
 
 def test_fake_is_fine_locally() -> None:
     assert startup_problems(Settings(app_env=AppEnv.TESTING)) == []
+
+
+def test_allowed_chat_ids_must_be_numbers(settings) -> None:  # type: ignore[no-untyped-def]
+    from reels.startup_checks import startup_problems
+
+    bad = settings.model_copy(update={"telegram_allowed_chat_ids": "123, abc"})
+    assert any("TELEGRAM_ALLOWED_CHAT_IDS" in p for p in startup_problems(bad))
+    good = settings.model_copy(update={"telegram_allowed_chat_ids": "123, -1001"})
+    assert not any("TELEGRAM_ALLOWED_CHAT_IDS" in p for p in startup_problems(good))
+    assert good.allowed_chat_ids() == frozenset({123, -1001})

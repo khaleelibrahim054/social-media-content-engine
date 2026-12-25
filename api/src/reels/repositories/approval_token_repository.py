@@ -60,3 +60,20 @@ class ApprovalTokenRepository(BaseRepository):
             .returning(ApprovalToken.id)
         )
         return result.scalar_one_or_none() is not None
+
+    async def release(self, token: str) -> None:
+        """Gives a consumed token back (its action was refused, so the button must keep working)."""
+        await self._session.execute(
+            update(ApprovalToken)
+            .where(ApprovalToken.token == token)
+            .values(used_at=None, updated_at=self._clock.now())
+        )
+
+    async def invalidate_for_reel(self, reel_id: uuid.UUID) -> None:
+        """Retires every unused token of the reel (it was approved, dropped or sent back for changes)."""
+        now = self._clock.now()
+        await self._session.execute(
+            update(ApprovalToken)
+            .where(ApprovalToken.reel_id == reel_id, ApprovalToken.used_at.is_(None))
+            .values(used_at=now, updated_at=now)
+        )

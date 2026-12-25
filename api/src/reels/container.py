@@ -33,6 +33,7 @@ from reels.integrations.storage.client import StorageClient
 from reels.integrations.storage.fake import FakeStorage
 from reels.integrations.telegram.client import TelegramClient
 from reels.integrations.telegram.fake import FakeTelegram
+from reels.integrations.telegram.live import LiveTelegram
 from reels.integrations.tts.client import TtsClient
 from reels.integrations.tts.fake import FakeTts
 from reels.integrations.tts.live import LiveTts
@@ -41,6 +42,7 @@ from reels.jobs.runner import JobRunner, Sleep
 from reels.jobs.scheduler import SchedulerLoop
 from reels.repositories.health_repository import HealthRepository
 from reels.repositories.unit_of_work import UnitOfWork
+from reels.services.approval_buttons import ApprovalButtons
 from reels.services.audit_service import AuditService
 from reels.services.auth_service import AuthService
 from reels.services.generation_service import GenerationService
@@ -64,6 +66,11 @@ from reels.services.scheduler_service import SchedulerService
 from reels.services.settings_service import SettingsService
 from reels.services.slot_finder import SlotFinder
 from reels.services.storage_cleanup_service import StorageCleanupService
+from reels.services.telegram_bot_service import TelegramBotService
+from reels.services.telegram_button_actions import TelegramButtonActions
+from reels.services.telegram_commands import TelegramCommands
+from reels.services.telegram_link_service import TelegramLinkService
+from reels.services.telegram_messenger import TelegramMessenger
 from reels.services.user_service import UserService
 from reels.services.voice_service import VoiceService
 from reels.startup_checks import StartupError, ensure_startup_ok
@@ -145,7 +152,12 @@ class Container:
             lambda: LiveRenderer(settings.render_process_env(), settings.render_timeout_sec),
         )
         self.media: MediaTools = FfmpegTools()
-        self.telegram: TelegramClient = _pick("telegram", settings.telegram_mode, FakeTelegram)
+        self.telegram: TelegramClient = _pick(
+            "telegram",
+            settings.telegram_mode,
+            FakeTelegram,
+            lambda: LiveTelegram(settings.telegram_bot_token),
+        )
         self.instagram: InstagramClient = _pick("instagram", settings.instagram_mode, FakeInstagram)
         self.storage: StorageClient = _pick("storage", settings.storage_mode, FakeStorage)
         self._cipher = TokenCipher(settings.app_encryption_key)
@@ -242,6 +254,12 @@ class Container:
             self.settings.ig_token_refresh_days,
         )
 
+    def approval_buttons(self) -> ApprovalButtons:
+        return ApprovalButtons(self.clock, self.settings.approval_token_ttl_hours)
+
+    def telegram_messenger(self) -> TelegramMessenger:
+        return TelegramMessenger(self.unit_of_work, self.clock, self.telegram)
+
     def notification_service(self) -> NotificationService:
         return NotificationService(
             self.unit_of_work,
@@ -249,7 +267,36 @@ class Container:
             self.telegram,
             self.storage,
             self.settings.public_base_url,
-            self.settings.approval_token_ttl_hours,
+            self.approval_buttons(),
+            self.telegram_messenger(),
+        )
+
+    def telegram_link_service(self) -> TelegramLinkService:
+        return TelegramLinkService(
+            self.unit_of_work, self.clock, self.settings.telegram_link_code_ttl_minutes
+        )
+
+    def telegram_bot_service(self) -> TelegramBotService:
+        reels = self.reel_service()
+        messenger = self.telegram_messenger()
+        base_url = self.settings.public_base_url
+        return TelegramBotService(
+            self.unit_of_work,
+            self.telegram,
+            self.settings.allowed_chat_ids(),
+            self.telegram_link_service(),
+            reels,
+            TelegramButtonActions(
+                self.unit_of_work,
+                self.clock,
+                self.telegram,
+                reels,
+                self.approval_buttons(),
+                messenger,
+                base_url,
+            ),
+            TelegramCommands(self.unit_of_work, self.telegram, reels, base_url),
+            messenger,
         )
 
     def publish_service(self) -> PublishService:

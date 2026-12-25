@@ -189,6 +189,16 @@ class ReelRepository(BaseRepository):
         )
         return [_record(r) for r in rows]
 
+    async def with_statuses(self, statuses: Collection[ReelStatus], limit: int) -> list[ReelRecord]:
+        """Reels in any of `statuses`, soonest slot first."""
+        rows = await self._session.scalars(
+            select(Reel)
+            .where(Reel.status.in_(statuses), Reel.deleted_at.is_(None))
+            .order_by(Reel.scheduled_at, Reel.id)
+            .limit(limit)
+        )
+        return [_record(r) for r in rows]
+
     async def published_since(self, since: datetime) -> list[ReelRecord]:
         rows = await self._session.scalars(
             select(Reel).where(

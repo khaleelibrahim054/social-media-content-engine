@@ -356,6 +356,7 @@ autopilot/verify.sh
 **Done:** Kit set up. Phase 0 — Foundation: `api/` skeleton (config, clock, container, `/api/v1/health`, Alembic, test DB fixture) and `dashboard/` skeleton (kit, config, i18n, clock, api service, placeholder sign-in). Phase 1 — Data model (all spec §3 tables), auth (sessions, CSRF, lockout, reset tokens), RBAC (Owner/Reviewer), audit (append-only), users/roles/audit routers, `create-admin` and `seed-scenarios` CLI.
 Phase 2 — Reel state machine and slots, Reel/Page/Plan/Settings/Job/Scheduler services, outbox runner + scheduler (`reels worker`, `reels scheduler`), six integration Protocols with Fakes, startup refusal rules, routers for pages, plans, reels, calendar, jobs, settings.
 Phase 3 — `studio/` (HyperFrames template 1080×1920 with self-hosted Malayalam fonts, runtime agent files and skills), the full generation pipeline (script → voice with scene-audio cache → composition → render → frame check → store), Live agent/renderer/TTS clients, ffmpeg helpers, `tts-server/`.
-**Next:** Phase 4 — Telegram approval loop (see `docs/plan.md`).
+Phase 4 — Telegram approval loop: `reels bot` (long polling), allow-listed chats, linked users (`/link <code>`), single-use expiring version-bound tokens, approve / changes (force-reply and `/comment`) / reschedule menu / drop, `/status`, `/queue`, button cleanup on new versions, Live Telegram client.
+**Next:** Phase 5 — Instagram publishing, metrics, token refresh (see `docs/plan.md`).
 **Known, unaddressed:** Live integrations (Mozhi model, Telegram, Instagram, Claude runtime auth) are verified only on
 the VPS by the owner, following `docs/deployment.md`.

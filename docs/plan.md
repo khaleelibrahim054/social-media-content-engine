@@ -144,7 +144,7 @@ Owner must check on the VPS: `npx hyperframes` can render (Chromium deps, first 
 
 ---
 
-- [ ] **Phase 4 — Telegram approval loop**
+- [x] **Phase 4 — Telegram approval loop**
 
 `reels bot` (python-telegram-bot, long polling), allowed chats, approval tokens (§3), NotifyApproval/SendReminder
 handlers, buttons, force-reply comments, `/comment`, `/status`, `/queue`, `/link <code>`, reschedule sub-menu, button
@@ -157,6 +157,14 @@ Acceptance:
 - verify green.
 
 Notes:
+
+- **Bot logic** (framework-free, in `api/src/reels/services/`): `telegram_bot_service.py` (chat allow-list, sender → linked user, text/command dispatch, force-reply and `/comment` feedback), `telegram_button_actions.py` (token checks, approve / changes prompt / reschedule menu / next free slot / +1 day / drop), `telegram_commands.py` (`/status`, `/queue`, `/help`), `telegram_link_service.py` (`/link <code>`, `POST /me/telegram-link`, Telegram sender → `Actor`), `telegram_messenger.py` (sent-message log, button cleanup, token revocation), `approval_buttons.py` (token-carrying keyboards, shared with `notification_service.py`, which now records its messages and clears older versions' buttons once the new one is sent).
+- **Adapter and clients**: `api/src/reels/bot/` (`handlers.py` Update → DTO, `app.py` application + polling runner, `bot_service.py` Protocol), `integrations/telegram/live.py` (`LiveTelegram`, python-telegram-bot), Fake records `force_reply`/`callback_id`; `reels bot` CLI command (refuses unless `TELEGRAM_MODE=Live`); container wires Live Telegram, the bot service and link service.
+- **Data**: migration `0005` (`telegram_messages`, `telegram_link_codes`, `plus_one_day` approval action), models, `telegram_message_repository.py`, `telegram_link_repository.py`, token `release`/`invalidate_for_reel`, `UserRepository.get_by_telegram_id/set_telegram_user_id`, `ReelRepository.with_statuses`, `ReelService.open_reels`.
+- **Config/constants/locale**: `TELEGRAM_LINK_CODE_TTL_MINUTES` (+ `.env.example`), `Settings.allowed_chat_ids()` with a startup check, `constants/telegram.py`, `constants/telegram_api.py`, new limits, audit actions `telegram.*`, enum `TelegramMessageKind`, locale keys. `.gitignore` fixed so `api/src/reels/db/models/` is tracked (see decisions).
+- **Tests**: `tests/services/test_telegram_bot.py` (approve, stale, changes→feedback→RegenerateReel, `/comment`, unknown chat, unlinked, permissions, reschedule next slot / +1 day, drop, single-use, expiry, cleanup on new version, lists, link flow), `tests/bot/test_handlers.py` (real PTB `Update` objects), `tests/integrations/test_live_telegram.py` (respx), API/CLI/startup tests. Error alerts for FAILED/Dead jobs are Phase 2's `JobFailureService` (tested in `test_job_runner.py`).
+- Assumptions: see the 2026-12-24 Telegram rows in `docs/decisions.md`; ideas from the review in `docs/ideas.md`.
+- **Owner must check on the VPS**: create the bot with @BotFather, set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_MODE=Live`, `TELEGRAM_ALLOWED_CHAT_IDS` (your chat id) and each page's `telegram_chat_id`; run `reels bot`; get a link code (`POST /me/telegram-link`, the Profile screen comes with the dashboard phase), send `/link <code>`; then send one reel through Approve, Changes (reply to the prompt), Reschedule and Drop. Inline URL buttons ("Open in dashboard") need a public HTTPS `PUBLIC_BASE_URL`; videos over 50 MB must use the preview copy.
 
 ---
 

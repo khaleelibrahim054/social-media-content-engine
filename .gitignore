@@ -27,6 +27,8 @@ test-results/
 # runtime data
 storage/
 work/
-models/
+/models/
+/tts-server/models/
+/api/models/
 *.mp4
 !studio/template/**/*.mp4

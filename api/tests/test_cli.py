@@ -62,3 +62,11 @@ async def test_seed_scenarios_runs_locally_and_refuses_on_a_server(
     )
     refused = await asyncio.to_thread(runner.invoke, cli.app, ["seed-scenarios"])
     assert refused.exit_code == 1
+
+
+async def test_bot_refuses_to_run_without_a_live_telegram(cli_settings: Settings) -> None:
+    import asyncio
+
+    result = await asyncio.to_thread(runner.invoke, cli.app, ["bot"])
+    assert result.exit_code == 1
+    assert "TELEGRAM_MODE=Live" in result.output

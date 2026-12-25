@@ -1,4 +1,4 @@
-"""Command line: `reels create-admin`, `seed-scenarios`, `worker` and `scheduler` (the bot comes later)."""
+"""Command line: `reels create-admin`, `seed-scenarios`, `worker`, `scheduler` and `bot`."""
 
 import asyncio
 import signal
@@ -7,9 +7,12 @@ from typing import Annotated
 
 import typer
 
+from reels.bot.app import build_application, run_polling
+from reels.bot.handlers import BotHandlers
 from reels.clock import SystemClock
 from reels.config import get_settings
 from reels.container import Container
+from reels.enums.integration_mode import IntegrationMode
 from reels.messages import message_for
 from reels.result import Err
 
@@ -97,5 +100,20 @@ def scheduler() -> None:
 
     async def run(container: Container, stop: asyncio.Event) -> None:
         await container.scheduler_loop().run_forever(stop)
+
+    _serve(run)
+
+
+@app.command("bot")
+def bot() -> None:
+    """Run the Telegram bot (long polling); needs TELEGRAM_MODE=Live."""
+    settings = get_settings()
+    if settings.telegram_mode is not IntegrationMode.LIVE:  # a Fake or Off bot has nobody to talk to
+        typer.echo(message_for("telegram.bot_needs_live"), err=True)
+        raise typer.Exit(1)
+
+    async def run(container: Container, stop: asyncio.Event) -> None:
+        handlers = BotHandlers(container.telegram_bot_service())
+        await run_polling(build_application(settings.telegram_bot_token, handlers), stop)
 
     _serve(run)

@@ -71,6 +71,7 @@ class Settings(BaseSettings):
     telegram_bot_token: str = ""
     telegram_allowed_chat_ids: str = ""
     telegram_max_video_mb: int = 48
+    telegram_link_code_ttl_minutes: int = 10
 
     # instagram
     ig_graph_version: str = "v21.0"
@@ -130,6 +131,10 @@ class Settings(BaseSettings):
         elif self.anthropic_api_key:
             env["ANTHROPIC_API_KEY"] = self.anthropic_api_key
         return env
+
+    def allowed_chat_ids(self) -> frozenset[int]:
+        """`TELEGRAM_ALLOWED_CHAT_IDS` as numbers (comma separated); raises ValueError on a non-number."""
+        return frozenset(int(part) for part in self.telegram_allowed_chat_ids.split(",") if part.strip())
 
     @property
     def is_server(self) -> bool:

@@ -45,6 +45,15 @@ class UserRepository(BaseRepository):
         user = await self._session.scalar(select(User).where(User.email == email, User.deleted_at.is_(None)))
         return _record(user) if user else None
 
+    async def get_by_telegram_id(self, telegram_user_id: int) -> UserRecord | None:
+        user = await self._session.scalar(
+            select(User).where(User.telegram_user_id == telegram_user_id, User.deleted_at.is_(None))
+        )
+        return _record(user) if user else None
+
+    async def set_telegram_user_id(self, user_id: uuid.UUID, telegram_user_id: int | None) -> None:
+        await self._set(user_id, telegram_user_id=telegram_user_id)
+
     async def all_users(self) -> list[UserRecord]:
         rows = await self._session.scalars(select(User).where(User.deleted_at.is_(None)).order_by(User.email))
         return [_record(u) for u in rows]

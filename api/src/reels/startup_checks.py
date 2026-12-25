@@ -58,6 +58,10 @@ def startup_problems(settings: Settings) -> list[str]:
         problems.append("AGENT_MODE is Live but neither ANTHROPIC_API_KEY nor CLAUDE_CODE_OAUTH_TOKEN is set")
     if modes["telegram"] is IntegrationMode.LIVE and not settings.telegram_bot_token:
         problems.append("TELEGRAM_MODE is Live but TELEGRAM_BOT_TOKEN is not set")
+    try:
+        settings.allowed_chat_ids()
+    except ValueError:
+        problems.append("TELEGRAM_ALLOWED_CHAT_IDS must be comma-separated chat ids (numbers)")
     s3_keys = settings.s3_bucket and settings.aws_access_key_id and settings.aws_secret_access_key
     if (
         modes["storage"] is IntegrationMode.LIVE

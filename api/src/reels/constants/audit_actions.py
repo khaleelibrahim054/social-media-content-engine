@@ -56,6 +56,11 @@ class AuditAction(StrEnum):
     METRICS_COLLECTED = "metrics.collected"
     IG_TOKEN_REFRESHED = "ig_token.refreshed"
     STORAGE_CLEANED = "storage.cleaned"
+    TELEGRAM_IGNORED = "telegram.ignored"
+    TELEGRAM_REFUSED = "telegram.refused"
+    TELEGRAM_LINK_CODE_ISSUED = "telegram.link_code_issued"
+    TELEGRAM_LINKED = "telegram.linked"
+    TELEGRAM_LINK_FAILED = "telegram.link_failed"
 
 
 AUDIT_ACTION_LABELS: dict[AuditAction, str] = {
@@ -75,3 +80,4 @@ class AuditEntity(StrEnum):
     JOB = "job"
     SETTING = "setting"
     STORAGE = "storage"
+    TELEGRAM = "telegram"

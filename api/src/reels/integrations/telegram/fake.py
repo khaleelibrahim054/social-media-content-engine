@@ -11,6 +11,8 @@ class TelegramCall:
     buttons: list[list[Button]] | None = None
     message_id: int | None = None
     video_size: int | None = None
+    force_reply: bool = False
+    callback_id: str | None = None
 
 
 class FakeTelegram:
@@ -40,11 +42,13 @@ class FakeTelegram:
         force_reply: bool = False,
     ) -> int:
         message_id = self._new_id()
-        self.calls.append(TelegramCall("send_message", chat_id, text, buttons, message_id))
+        self.calls.append(
+            TelegramCall("send_message", chat_id, text, buttons, message_id, force_reply=force_reply)
+        )
         return message_id
 
     async def edit_buttons(self, chat_id: int, message_id: int, buttons: list[list[Button]] | None) -> None:
         self.calls.append(TelegramCall("edit_buttons", chat_id, None, buttons, message_id))
 
     async def answer_callback(self, callback_id: str, text: str | None = None) -> None:
-        self.calls.append(TelegramCall("answer_callback", None, text))
+        self.calls.append(TelegramCall("answer_callback", None, text, callback_id=callback_id))
