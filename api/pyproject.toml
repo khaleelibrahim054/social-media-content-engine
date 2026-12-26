@@ -18,6 +18,7 @@ dependencies = [
     "typer>=0.12",
     "cryptography>=43",
     "python-telegram-bot>=22.8",
+    "boto3>=1.45.8",
 ]
 
 [project.scripts]
@@ -30,6 +31,7 @@ dev = [
     "respx>=0.21",
     "ruff>=0.6",
     "mypy>=1.11",
+    "boto3-stubs[s3]>=1.45.8",
 ]
 
 [build-system]

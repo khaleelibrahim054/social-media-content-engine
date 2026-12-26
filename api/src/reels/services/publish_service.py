@@ -4,7 +4,7 @@ from collections.abc import Awaitable, Callable
 from reels.constants.limits import IG_PUBLISH_LIMIT_PER_DAY
 from reels.domain.token_cipher import TokenCipher
 from reels.dtos.generation import PublishInput
-from reels.integrations.errors import IntegrationError
+from reels.integrations.errors import InstagramTokenError, IntegrationError
 from reels.integrations.instagram.client import InstagramClient
 from reels.integrations.instagram.models import ContainerStatus
 from reels.integrations.storage.client import StorageClient
@@ -13,6 +13,7 @@ from reels.result import Err, Ok, Result
 from reels.services.reel_lifecycle_service import ReelLifecycleService
 
 Sleep = Callable[[float], Awaitable[None]]
+GATE_REFUSED = "reels.publish.not_approved"
 
 
 class PublishService:
@@ -51,7 +52,12 @@ class PublishService:
         if not job.ig_user_id or token is None:
             return await self._give_up(reel_id, "publish.not_connected")
         if job.ig_media_id is None:
-            error = await self._post(job, job.ig_user_id, token)
+            try:
+                error = await self._post(job, job.ig_user_id, token)
+            except InstagramTokenError:  # retrying cannot help: the owner must reconnect the page
+                return await self._give_up(reel_id, "publish.token_expired")
+            if error == GATE_REFUSED:  # already audited; the reel moved on, nothing to fail
+                return Err(error)
             if error:
                 return await self._give_up(reel_id, error)
         else:
@@ -70,9 +76,15 @@ class PublishService:
             caption = "\n\n".join(part for part in (job.caption, " ".join(job.hashtags)) if part)
             container = await self._instagram.create_reel_container(ig_user_id, token, url, caption)
             await self._lifecycle.record_container(job.reel_id, container)
-        if not await self._wait_finished(token, container):
+        status = await self._wait_finished(token, container)
+        if status is ContainerStatus.PUBLISHED:
+            # a previous attempt posted it but its media id was lost: never create or publish again
+            return "publish.possibly_posted"
+        if status is not ContainerStatus.FINISHED:
             await self._lifecycle.record_container(job.reel_id, None)
             return "publish.container_failed"
+        if isinstance(await self._lifecycle.confirm_publish(job.reel_id), Err):
+            return GATE_REFUSED
         media_id = await self._instagram.publish(ig_user_id, token, container)
         await self._lifecycle.record_media(job.reel_id, media_id, None)
         await self._ensure_permalink(
@@ -80,13 +92,11 @@ class PublishService:
         )
         return None
 
-    async def _wait_finished(self, token: str, container: str) -> bool:
+    async def _wait_finished(self, token: str, container: str) -> ContainerStatus:
         for _ in range(self._poll_max):
             status = await self._instagram.container_status(token, container)
-            if status is ContainerStatus.FINISHED:
-                return True
-            if status in (ContainerStatus.ERROR, ContainerStatus.EXPIRED):
-                return False
+            if status is not ContainerStatus.IN_PROGRESS:
+                return status
             await self._sleep(self._poll_sec)
         raise IntegrationError("Instagram is still processing the video; trying again later")
 

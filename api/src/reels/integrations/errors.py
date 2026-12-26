@@ -12,3 +12,11 @@ class IntegrationDisabledError(IntegrationError):
 
 class StorageNotFoundError(IntegrationError):
     """The storage key does not exist."""
+
+
+class InstagramTokenError(IntegrationError):
+    """Instagram rejected the access token (expired, revoked or lacking permission) — retrying cannot help."""
+
+
+class InstagramRateLimitError(IntegrationError):
+    """Instagram is throttling this account or app — a later retry can succeed."""

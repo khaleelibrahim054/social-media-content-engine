@@ -74,7 +74,10 @@ class Settings(BaseSettings):
     telegram_link_code_ttl_minutes: int = 10
 
     # instagram
+    ig_graph_base_url: str = "https://graph.facebook.com"
+    ig_token_base_url: str = "https://graph.instagram.com"
     ig_graph_version: str = "v21.0"
+    ig_timeout_sec: int = 60
     ig_poll_sec: int = 10
     ig_token_refresh_days: int = 10
     ig_poll_max_attempts: int = 90

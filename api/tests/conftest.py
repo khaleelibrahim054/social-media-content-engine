@@ -22,6 +22,7 @@ def settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
         argon2_time_cost=1,
         argon2_memory_kib=8,
         argon2_parallelism=1,
+        app_secret_key="test-signing-secret",
         app_encryption_key=Fernet.generate_key().decode(),
         work_dir=str(tmp_path_factory.mktemp("work")),
         studio_dir=str(Path(__file__).resolve().parents[2] / "studio"),

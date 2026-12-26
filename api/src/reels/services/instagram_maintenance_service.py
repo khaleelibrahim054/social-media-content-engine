@@ -5,6 +5,7 @@ from reels.auth.actor import Actor
 from reels.clock_protocol import Clock
 from reels.constants.audit_actions import AuditAction, AuditEntity
 from reels.domain.token_cipher import TokenCipher
+from reels.integrations.errors import InstagramTokenError
 from reels.integrations.instagram.client import InstagramClient
 from reels.repositories.unit_of_work import UnitOfWorkFactory
 from reels.result import Err, Ok, Result
@@ -36,7 +37,10 @@ class InstagramMaintenanceService:
         )
         if token is None:
             return Err("metrics.not_connected")
-        insights = await self._instagram.media_insights(token, reel.ig_media_id)
+        try:
+            insights = await self._instagram.media_insights(token, reel.ig_media_id)
+        except InstagramTokenError:
+            return Err("metrics.token_expired")
         async with self._uow() as uow:
             await uow.metrics.add_snapshot(
                 reel_id,
@@ -61,7 +65,10 @@ class InstagramMaintenanceService:
         token = self._cipher.decrypt(page.ig_access_token_cipher) if page.ig_access_token_cipher else None
         if token is None or not self._cipher.available:
             return Err("metrics.not_connected")
-        refreshed = await self._instagram.refresh_token(token)
+        try:
+            refreshed = await self._instagram.refresh_token(token)
+        except InstagramTokenError:
+            return Err("metrics.token_expired")
         expires = self._clock.now() + timedelta(seconds=refreshed.expires_in_sec)
         async with self._uow() as uow:
             await uow.pages.update(

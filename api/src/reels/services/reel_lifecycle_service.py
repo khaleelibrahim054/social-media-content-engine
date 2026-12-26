@@ -173,6 +173,23 @@ class ReelLifecycleService:
             )
         )
 
+    async def confirm_publish(self, reel_id: uuid.UUID) -> Result[None]:
+        """The approval gate again, right before the irreversible `media_publish`: the container may have
+        taken minutes to process, so the reel must still be PUBLISHING with its current version approved."""
+        async with self._uow() as uow:
+            reel = await uow.reels.get(reel_id, lock=True)
+            if reel is None:
+                return Err("reels.not_found")
+            state = ReelState(reel.status, reel.current_version, reel.approved_version)
+            if (
+                reel.status is ReelStatus.PUBLISHING
+                and ReelWorkflow.publish_allowed(state)
+                and reel.approved_by is not None
+            ):
+                return Ok(None)
+            await self._refuse_publish(uow, reel, "reels.publish.not_approved")
+            return Err("reels.publish.not_approved")
+
     async def record_container(self, reel_id: uuid.UUID, container_id: str | None) -> None:
         async with self._uow() as uow:
             await uow.reels.update(reel_id, ig_container_id=container_id)

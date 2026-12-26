@@ -57,3 +57,7 @@ SESSION_COOKIE_NAME = "reels_session"
 CSRF_HEADER_NAME = "X-CSRF-Token"
 
 DASHBOARD_REEL_PATH = "/reels/{reel_id}"
+
+MEDIA_PATH = "/media/{token}"
+METRICS_OVERVIEW_PATH = "/metrics/overview"
+METRICS_REELS_PATH = "/metrics/reels"

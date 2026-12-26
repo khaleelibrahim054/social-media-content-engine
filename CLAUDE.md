@@ -357,6 +357,7 @@ autopilot/verify.sh
 Phase 2 — Reel state machine and slots, Reel/Page/Plan/Settings/Job/Scheduler services, outbox runner + scheduler (`reels worker`, `reels scheduler`), six integration Protocols with Fakes, startup refusal rules, routers for pages, plans, reels, calendar, jobs, settings.
 Phase 3 — `studio/` (HyperFrames template 1080×1920 with self-hosted Malayalam fonts, runtime agent files and skills), the full generation pipeline (script → voice with scene-audio cache → composition → render → frame check → store), Live agent/renderer/TTS clients, ffmpeg helpers, `tts-server/`.
 Phase 4 — Telegram approval loop: `reels bot` (long polling), allow-listed chats, linked users (`/link <code>`), single-use expiring version-bound tokens, approve / changes (force-reply and `/comment`) / reschedule menu / drop, `/status`, `/queue`, button cleanup on new versions, Live Telegram client.
-**Next:** Phase 5 — Instagram publishing, metrics, token refresh (see `docs/plan.md`).
+Phase 5 — Live Instagram client, Live storage (local signed `/api/v1/media/<token>` route, S3), publish gate re-checked before `media_publish`, container/token/rate-limit error handling, metrics API with derived engagement.
+**Next:** Phase 6 — Planning agent (see `docs/plan.md`).
 **Known, unaddressed:** Live integrations (Mozhi model, Telegram, Instagram, Claude runtime auth) are verified only on
 the VPS by the owner, following `docs/deployment.md`.

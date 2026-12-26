@@ -18,12 +18,14 @@ from reels.domain.job_policy import JobPolicies
 from reels.domain.runtime_settings import RuntimeSettings
 from reels.domain.token_cipher import TokenCipher
 from reels.enums.integration_mode import IntegrationMode
+from reels.enums.storage_backend import StorageBackend
 from reels.integrations.agent.client import AgentClient
 from reels.integrations.agent.fake import FakeAgent
 from reels.integrations.agent.live import LiveAgent
 from reels.integrations.disabled import Disabled
 from reels.integrations.instagram.client import InstagramClient
 from reels.integrations.instagram.fake import FakeInstagram
+from reels.integrations.instagram.live import LiveInstagram
 from reels.integrations.media.client import MediaTools
 from reels.integrations.media.ffmpeg import FfmpegTools
 from reels.integrations.renderer.client import RendererClient
@@ -31,6 +33,8 @@ from reels.integrations.renderer.fake import FakeRenderer
 from reels.integrations.renderer.live import LiveRenderer
 from reels.integrations.storage.client import StorageClient
 from reels.integrations.storage.fake import FakeStorage
+from reels.integrations.storage.live import LiveStorage
+from reels.integrations.storage.s3 import S3Storage
 from reels.integrations.telegram.client import TelegramClient
 from reels.integrations.telegram.fake import FakeTelegram
 from reels.integrations.telegram.live import LiveTelegram
@@ -52,6 +56,8 @@ from reels.services.instagram_maintenance_service import InstagramMaintenanceSer
 from reels.services.job_enqueuer import JobEnqueuer
 from reels.services.job_failure_service import JobFailureService
 from reels.services.job_service import JobService
+from reels.services.media_service import MediaService
+from reels.services.metrics_service import MetricsService
 from reels.services.notification_service import NotificationService
 from reels.services.page_service import PageService
 from reels.services.plan_service import PlanService
@@ -158,8 +164,20 @@ class Container:
             FakeTelegram,
             lambda: LiveTelegram(settings.telegram_bot_token),
         )
-        self.instagram: InstagramClient = _pick("instagram", settings.instagram_mode, FakeInstagram)
-        self.storage: StorageClient = _pick("storage", settings.storage_mode, FakeStorage)
+        self.instagram: InstagramClient = _pick(
+            "instagram",
+            settings.instagram_mode,
+            FakeInstagram,
+            lambda: LiveInstagram(
+                settings.ig_graph_base_url,
+                settings.ig_token_base_url,
+                settings.ig_graph_version,
+                settings.ig_timeout_sec,
+            ),
+        )
+        self.storage: StorageClient = _pick(
+            "storage", settings.storage_mode, FakeStorage, lambda: self._live_storage(settings, clock)
+        )
         self._cipher = TokenCipher(settings.app_encryption_key)
         self._policies = JobPolicies(
             job_timeout_sec=settings.job_timeout_sec,
@@ -172,6 +190,24 @@ class Container:
         self._enqueuer = JobEnqueuer(clock, self._policies)
         self._transitioner = ReelTransitioner(clock)
         self._slots = SlotFinder(settings.slot_search_days)
+
+    @staticmethod
+    def _live_storage(settings: Settings, clock: Clock) -> StorageClient:
+        if settings.storage_backend is StorageBackend.S3:
+            return S3Storage(
+                settings.s3_bucket,
+                settings.s3_region,
+                settings.s3_endpoint_url,
+                settings.aws_access_key_id,
+                settings.aws_secret_access_key,
+            )
+        return LiveStorage(settings.storage_dir, settings.public_base_url, settings.app_secret_key, clock)
+
+    def media_service(self) -> MediaService:
+        return MediaService(self.clock, self.storage, self.settings.app_secret_key)
+
+    def metrics_service(self) -> MetricsService:
+        return MetricsService(self.unit_of_work, self.clock, self.settings_service())
 
     def unit_of_work(self) -> UnitOfWork:
         return UnitOfWork(self.session_factory, self.clock)

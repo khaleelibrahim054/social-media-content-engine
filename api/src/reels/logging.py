@@ -6,6 +6,8 @@ import structlog
 def configure_logging(level: str) -> None:
     numeric = logging.getLevelNamesMapping().get(level.upper(), logging.INFO)
     logging.basicConfig(level=numeric, format="%(message)s")
+    for noisy in ("httpx", "httpcore"):  # their INFO lines carry full URLs, which can hold access tokens
+        logging.getLogger(noisy).setLevel(max(numeric, logging.WARNING))
     structlog.configure(
         processors=[
             structlog.contextvars.merge_contextvars,

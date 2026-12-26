@@ -168,7 +168,7 @@ Notes:
 
 ---
 
-- [ ] **Phase 5 — Instagram publishing, metrics, token refresh**
+- [x] **Phase 5 — Instagram publishing, metrics, token refresh**
 
 Live Instagram client (httpx) per §8, Fake account, `PublishReel` (idempotent, publishing-limit check, container
 polling with timeout), `CollectMetrics`, `RefreshIgToken`, page "Test Instagram/Telegram" endpoints, signed public
@@ -182,6 +182,16 @@ Acceptance:
 - verify green.
 
 Notes:
+
+- **Already in place from Phase 2** (verified, extended and tested here): `PublishService` (idempotent, publishing-limit check, container polling with timeout), `InstagramMaintenanceService` (`CollectMetrics`, `RefreshIgToken`), the `PublishReel`/`CollectMetrics`/`RefreshIgToken` handlers, `FakeInstagram`, the page "Test Instagram/Telegram" endpoints.
+- **Live Instagram**: `integrations/instagram/live.py` (`LiveInstagram`, httpx, every call in spec §8), `constants/instagram_api.py` (error codes, metric names), `InstagramTokenError` / `InstagramRateLimitError`, config `IG_GRAPH_BASE_URL`, `IG_TOKEN_BASE_URL`, `IG_TIMEOUT_SEC`. Token errors fail the reel/metrics with a clear message (`publish.token_expired`, `metrics.token_expired`); rate limits retry. Container status `PUBLISHED` (a crash lost the media id) fails the reel with `publish.possibly_posted` without ever posting again.
+- **Approval gate**: still checked under the row lock in `begin_publish`, and now again in `ReelLifecycleService.confirm_publish` just before `media_publish` (the container can take minutes).
+- **Storage**: `integrations/storage/live.py` (local disk, signed URLs), `s3.py` (boto3, presigned), `domain/media_token.py`, `domain/http_range.py`, `services/media_service.py`, `routers/media.py` (`GET /api/v1/media/<token>`, public, expiring, `Range`). Startup refuses Live local storage without `APP_SECRET_KEY` and Live Instagram without `APP_ENCRYPTION_KEY`. `boto3` added.
+- **Metrics**: `domain/metrics_summary.py` (engagement, weighted skip rate, best time, top/bottom), `services/metrics_service.py`, `routers/metrics.py` (`GET /metrics/overview`, `GET /metrics/reels`, `metrics:view`), `dtos/metrics.py`, `repositories/metrics_records.py` + `MetricsRepository.published_with_latest/series`. Migration `0006` (index `reels (page_id, published_at)`). `httpx`/`httpcore` loggers held at WARNING (URLs can carry tokens).
+- **Container**: Live Instagram and storage wired by mode/backend; `media_service()`, `metrics_service()`.
+- **Tests**: `integrations/test_live_instagram.py` (respx, every call, ERROR/EXPIRED container, 190 token, rate limits, no token leak), `test_live_storage.py`, `domain/test_media_and_metrics_domain.py`, `services/test_publish_jobs.py` (job run twice, crash after media id, container reuse, stale version, re-check before publish, expired token, rate limit, slow container, PUBLISHED container), `services/test_metrics_service.py`, `api/test_media_and_metrics_api.py`, startup checks.
+- Assumptions: see the 2026-12-25 rows in `docs/decisions.md`; ideas in `docs/ideas.md`. The full suite takes ~17 min (real renders).
+- **Owner must check on the VPS**: create a Meta app with `instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_insights`; store each page's long-lived token via the page editor; set `INSTAGRAM_MODE=Live`, `STORAGE_MODE=Live`, a real `APP_SECRET_KEY`/`APP_ENCRYPTION_KEY` and an HTTPS `PUBLIC_BASE_URL` (Instagram downloads the video from `/api/v1/media/...`, so Caddy must route `/api/*` publicly). **Confirm the Graph host**: tokens from Instagram Login normally work on `graph.instagram.com`; if "Test Instagram" fails with a token error, set `IG_GRAPH_BASE_URL=https://graph.instagram.com`. Then publish one approved reel and check metrics after the first `CollectMetrics`.
 
 ---
 

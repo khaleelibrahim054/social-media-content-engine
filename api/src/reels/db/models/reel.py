@@ -21,6 +21,7 @@ class Reel(Entity):
         ),
         Index("ix_reels_status_scheduled_at", "status", "scheduled_at"),
         Index("ix_reels_page_id_scheduled_at", "page_id", "scheduled_at"),
+        Index("ix_reels_page_id_published_at", "page_id", "published_at"),
         Index("ix_reels_plan_item_id", "plan_item_id"),
         Index("ix_reels_approved_by", "approved_by"),
     )
