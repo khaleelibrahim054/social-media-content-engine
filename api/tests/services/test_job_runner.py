@@ -184,3 +184,14 @@ async def test_generate_comment_regenerate_flow_through_the_runner(
     assert [v.version for v in detail.versions] == [1, 2] and detail.reel.approved_version is None
     assert detail.feedback[0].applied_in_version == 2
     assert detail.versions[1].changes_summary
+
+
+async def test_a_worker_limited_to_types_leaves_the_others_queued(container: Container) -> None:
+    await enqueue(container, JobType.PUBLISH_REEL, key="p")
+    await enqueue(container, JobType.GENERATE_REEL, key="g")
+    service = container.job_service()
+    claimed = await service.claim_next("studio", [JobType.GENERATE_REEL, JobType.PLAN_WEEK])
+    assert claimed is not None and claimed.type is JobType.GENERATE_REEL
+    assert await service.claim_next("studio", [JobType.GENERATE_REEL, JobType.PLAN_WEEK]) is None
+    other = await service.claim_next("api")
+    assert other is not None and other.type is JobType.PUBLISH_REEL

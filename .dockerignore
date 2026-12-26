@@ -1,0 +1,17 @@
+.git
+**/node_modules
+**/.venv
+**/.next
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+.npm-cache
+.pnpm-store
+**/.env
+**/test-results
+dashboard/e2e
+autopilot
+storage
+work
+models

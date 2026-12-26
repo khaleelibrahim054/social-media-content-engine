@@ -1,0 +1,16 @@
+# The site address is PUBLIC_BASE_URL (https://reels.example.com → automatic HTTPS; http://localhost:8080 → plain HTTP).
+{$PUBLIC_BASE_URL} {
+	encode zstd gzip
+	# The API, the signed media links (/api/v1/media/<token>, Instagram fetches these) and Range requests
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy dashboard:3000
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		X-Frame-Options DENY
+	}
+}

@@ -75,7 +75,12 @@ class JobRepository(BaseRepository):
         """Serialises claim transactions across workers (held until the transaction ends)."""
         await self._session.execute(select(func.pg_advisory_xact_lock(key)))
 
-    async def claim(self, worker_id: str, excluded_types: Collection[JobType]) -> JobDto | None:
+    async def claim(
+        self,
+        worker_id: str,
+        excluded_types: Collection[JobType],
+        only_types: Collection[JobType] = (),
+    ) -> JobDto | None:
         """Takes one due job: row lock with SKIP LOCKED and the Running update in the caller's transaction,
         so two workers never take the same job."""
         now = self._clock.now()
@@ -88,6 +93,8 @@ class JobRepository(BaseRepository):
         )
         if excluded_types:
             statement = statement.where(Job.type.not_in(excluded_types))
+        if only_types:
+            statement = statement.where(Job.type.in_(only_types))
         job = await self._session.scalar(statement)
         if job is None:
             return None

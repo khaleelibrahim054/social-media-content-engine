@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Collection
 from datetime import timedelta
 
 from reels.auth.actor import Actor
@@ -9,6 +10,7 @@ from reels.constants.permissions import Permission
 from reels.domain.job_policy import GENERATION_TYPES, JobPolicies
 from reels.dtos.job import JobDto, JobFilter, JobPageDto
 from reels.enums.job_status import JobStatus
+from reels.enums.job_type import JobType
 from reels.repositories.unit_of_work import UnitOfWorkFactory
 from reels.result import Err, Ok, Result
 from reels.services.audit_entries import audit_entry
@@ -22,11 +24,11 @@ class JobService:
         self._clock = clock
         self._policies = policies
 
-    async def claim_next(self, worker_id: str) -> JobDto | None:
+    async def claim_next(self, worker_id: str, only_types: Collection[JobType] = ()) -> JobDto | None:
         async with self._uow() as uow:
             await uow.jobs.lock_claims(JOB_CLAIM_LOCK_KEY)  # so the concurrency count below cannot race
             running = await uow.jobs.running_count(GENERATION_TYPES)
-            job = await uow.jobs.claim(worker_id, self._policies.saturated_types(running))
+            job = await uow.jobs.claim(worker_id, self._policies.saturated_types(running), only_types)
             await uow.commit()
         return job
 

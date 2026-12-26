@@ -1,0 +1,155 @@
+# Production stack. Run from the repo root:  docker compose --env-file .env -f deploy/docker-compose.prod.yml up -d
+name: ml-reels-agent
+
+x-app-env: &app-env
+  env_file:
+    - path: ../.env
+      required: false
+  environment: &app-environment
+    APP_ENV: ${APP_ENV:-Production}
+    PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+    DATABASE_URL: postgresql+asyncpg://reels:${POSTGRES_PASSWORD:-}@postgres:5432/ml_reels_agent
+    TTS_SERVER_URL: http://tts-server:8100
+
+x-restart: &restart
+  restart: unless-stopped
+
+services:
+  postgres:
+    <<: *restart
+    image: postgres:17-bookworm
+    environment:
+      POSTGRES_USER: reels
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_DB: ml_reels_agent
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U reels -d ml_reels_agent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  migrate:
+    <<: *app-env
+    build: { context: .., dockerfile: deploy/api.Dockerfile }
+    image: ml-reels-agent/api
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: [*app-env, *restart]
+    build: { context: .., dockerfile: deploy/api.Dockerfile }
+    image: ml-reels-agent/api
+    volumes:
+      - storage:/data/storage
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Everything except generation and planning (those run in studio-runner)
+  worker:
+    <<: [*app-env, *restart]
+    image: ml-reels-agent/api
+    command: ["reels", "worker", "--loops", "2", "--types", "NotifyApproval,SendReminder,PublishReel,CollectMetrics,RefreshIgToken,CleanupStorage"]
+    volumes:
+      - storage:/data/storage
+      - work:/data/work
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f '[r]eels worker' >/dev/null"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  studio-runner:
+    <<: [*app-env, *restart]
+    build: { context: .., dockerfile: deploy/studio-runner.Dockerfile }
+    image: ml-reels-agent/studio-runner
+    volumes:
+      - storage:/data/storage
+      - work:/data/work
+      - claude:/home/app/.claude
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  scheduler:
+    <<: [*app-env, *restart]
+    image: ml-reels-agent/api
+    command: ["reels", "scheduler"]
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f '[r]eels scheduler' >/dev/null"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  bot:
+    <<: [*app-env, *restart]
+    image: ml-reels-agent/api
+    command: ["reels", "bot"]
+    healthcheck:
+      test: ["CMD-SHELL", "pgrep -f '[r]eels bot' >/dev/null"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  tts-server:
+    <<: *restart
+    build:
+      context: ..
+      dockerfile: deploy/tts-server.Dockerfile
+      secrets: [hf_token]
+    image: ml-reels-agent/tts-server
+    env_file:
+      - path: ../.env
+        required: false
+    volumes:
+      - models:/models
+
+  dashboard:
+    <<: *restart
+    build:
+      context: ..
+      dockerfile: deploy/dashboard.Dockerfile
+      args:
+        API_INTERNAL_URL: http://api:8000
+    image: ml-reels-agent/dashboard
+    environment:
+      APP_ENV: ${APP_ENV:-Production}
+    depends_on:
+      api: { condition: service_healthy }
+
+  caddy:
+    <<: *restart
+    image: caddy:2
+    environment:
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - dashboard
+      - api
+
+secrets:
+  hf_token:
+    environment: HF_TOKEN
+
+volumes:
+  pgdata:
+  storage:
+  work:
+  models:
+  claude:
+  caddy_data:
+  caddy_config:

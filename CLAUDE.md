@@ -361,6 +361,7 @@ Phase 5 — Live Instagram client, Live storage (local signed `/api/v1/media/<to
 Phase 6 — Planning agent: `PlanWeek` with metrics/feedback/history summaries, validated all-or-nothing insertion into free slots, manual and MIN_PLANNED_AHEAD triggers.
 Phase 7 — Dashboard: all spec §11 screens (shell with permission-gated menu/deep links, calendar with @dnd-kit, approvals, reel detail, page editor step dialog, plan, metrics, jobs, users, roles, audit, settings, profile), kit widgets, locale merge script; Vitest tests for drag→reschedule, approvals, editor validation.
 Phase 8 — Playwright E2E (`pnpm e2e` starts API, worker, scheduler and dashboard on the test DB, all Fake; Owner/Reviewer access, connect page, plan → generate → approve → publish → metrics, changes → v2, calendar drag; desktop and 360 px; console-error / raw-key / overflow / internet-request guards) and the QA pass (page-profile API contract, reminder job storm, migration 0007 indexes, constants).
-**Next:** Phase 9 — Deployment pack and runbook (see `docs/plan.md`).
+Phase 9 — Deployment pack (`deploy/` Dockerfiles, prod + Fake compose, Caddy, backup, `Makefile`, `docs/deployment.md`; `reels worker --types` splits generation (studio-runner) from the other queues). Written without Docker in the builder: images and `make smoke` are unbuilt until the owner runs them.
+**Next:** none planned — owner deploys and runs the Live smoke test in `docs/deployment.md`.
 **Known, unaddressed:** Live integrations (Mozhi model, Telegram, Instagram, Claude runtime auth) are verified only on
 the VPS by the owner, following `docs/deployment.md`.

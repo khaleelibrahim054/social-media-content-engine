@@ -1,7 +1,7 @@
 import asyncio
 import os
 import socket
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Collection
 
 import structlog
 
@@ -29,7 +29,9 @@ class JobRunner:
         policies: JobPolicies,
         poll_sec: float,
         worker_name: str | None = None,
+        only_types: Collection[JobType] = (),
     ) -> None:
+        self._only_types = tuple(only_types)
         self._jobs = jobs
         self._handlers = handlers
         self._failures = failures
@@ -41,7 +43,7 @@ class JobRunner:
     async def run_once(self, worker_id: str | None = None) -> bool:
         """Runs at most one job. True when a job was claimed."""
         await self._jobs.recover_stale()
-        job = await self._jobs.claim_next(worker_id or self._worker_name)
+        job = await self._jobs.claim_next(worker_id or self._worker_name, self._only_types)
         if job is None:
             return False
         structlog.contextvars.bind_contextvars(job_id=str(job.id), job_type=job.type.value)

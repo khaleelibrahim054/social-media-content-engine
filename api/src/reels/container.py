@@ -1,7 +1,7 @@
 """Builds repositories, services and integrations; the only module that picks live or fake by mode."""
 
 import asyncio
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from pathlib import Path
 from typing import cast
 
@@ -18,6 +18,7 @@ from reels.domain.job_policy import JobPolicies
 from reels.domain.runtime_settings import RuntimeSettings
 from reels.domain.token_cipher import TokenCipher
 from reels.enums.integration_mode import IntegrationMode
+from reels.enums.job_type import JobType
 from reels.enums.storage_backend import StorageBackend
 from reels.integrations.agent.client import AgentClient
 from reels.integrations.agent.fake import FakeAgent
@@ -398,7 +399,7 @@ class Container:
     def job_failure_service(self) -> JobFailureService:
         return JobFailureService(self.reel_lifecycle_service(), self.notification_service())
 
-    def job_runner(self) -> JobRunner:
+    def job_runner(self, only_types: Collection[JobType] = ()) -> JobRunner:
         handlers = build_registry(
             self.planning_service(),
             self.generation_service(),
@@ -413,6 +414,7 @@ class Container:
             self.job_failure_service(),
             self._policies,
             self.settings.job_poll_sec,
+            only_types=only_types,
         )
 
     def scheduler_loop(self) -> SchedulerLoop:

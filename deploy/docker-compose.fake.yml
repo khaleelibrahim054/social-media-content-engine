@@ -1,0 +1,32 @@
+# Local smoke stack: every integration Fake, plain HTTP on :8080, no TTS server, no bot (needs Live Telegram).
+#   docker compose -f deploy/docker-compose.prod.yml -f deploy/docker-compose.fake.yml up -d --build
+x-fake: &fake
+  APP_ENV: Local
+  PUBLIC_BASE_URL: http://localhost:8080
+  DATABASE_URL: postgresql+asyncpg://reels:smoke@postgres:5432/ml_reels_agent
+  AGENT_MODE: Fake
+  TTS_MODE: Fake
+  RENDERER_MODE: Fake
+  TELEGRAM_MODE: Fake
+  INSTAGRAM_MODE: Fake
+  STORAGE_MODE: Fake
+  APP_SECRET_KEY: smoke-secret-not-for-servers
+
+services:
+  postgres:
+    environment:
+      POSTGRES_PASSWORD: smoke
+  migrate: { environment: *fake }
+  api: { environment: *fake }
+  worker: { environment: *fake }
+  studio-runner: { environment: *fake }
+  scheduler: { environment: *fake }
+  bot:
+    profiles: ["live-only"]
+  tts-server:
+    profiles: ["live-only"]
+  caddy:
+    environment:
+      PUBLIC_BASE_URL: http://localhost:8080
+    ports: !override
+      - "8080:8080"

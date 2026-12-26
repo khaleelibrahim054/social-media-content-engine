@@ -13,6 +13,7 @@ from reels.clock import SystemClock
 from reels.config import get_settings
 from reels.container import Container
 from reels.enums.integration_mode import IntegrationMode
+from reels.enums.job_type import JobType
 from reels.messages import message_for
 from reels.result import Err
 
@@ -85,11 +86,19 @@ def _serve(run: Callable[[Container, asyncio.Event], Awaitable[None]]) -> None:
 
 
 @app.command("worker")
-def worker(loops: Annotated[int, typer.Option(help="Jobs to run in parallel in this process")] = 1) -> None:
+def worker(
+    loops: Annotated[int, typer.Option(help="Jobs to run in parallel in this process")] = 1,
+    types: Annotated[str, typer.Option(help="Comma-separated job types to run (empty = every type)")] = "",
+) -> None:
     """Run the job worker (claims and runs outbox jobs)."""
+    try:
+        only = [JobType(name.strip()) for name in types.split(",") if name.strip()]
+    except ValueError:
+        typer.echo(message_for("worker.unknown_job_type"), err=True)
+        raise typer.Exit(1) from None
 
     async def run(container: Container, stop: asyncio.Event) -> None:
-        await container.job_runner().run_forever(stop, loops)
+        await container.job_runner(only).run_forever(stop, loops)
 
     _serve(run)
 

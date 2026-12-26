@@ -260,5 +260,6 @@
   "users.email_invalid": "Enter a valid e-mail address.",
   "users.last_owner": "At least one active Owner must remain.",
   "users.not_disabled": "This user is not disabled.",
-  "users.not_found": "User not found."
+  "users.not_found": "User not found.",
+  "worker.unknown_job_type": "Unknown job type in --types."
 }
