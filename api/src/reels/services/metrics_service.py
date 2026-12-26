@@ -21,25 +21,8 @@ from reels.dtos.metrics import (
 from reels.repositories.metrics_records import PublishedReelRecord, SnapshotRecord
 from reels.repositories.unit_of_work import UnitOfWorkFactory
 from reels.result import Err, Ok, Result
+from reels.services.performance_mapping import performance_of
 from reels.services.settings_service import SettingsService
-
-
-def _performance(record: PublishedReelRecord) -> ReelPerformance | None:
-    s = record.latest
-    if s is None:
-        return None
-    return ReelPerformance(
-        reel_id=str(record.reel_id),
-        published_at=record.published_at,
-        timezone=record.timezone,
-        views=s.views,
-        reach=s.reach,
-        likes=s.likes,
-        comments=s.comments,
-        shares=s.shares,
-        saved=s.saved,
-        reels_skip_rate=s.reels_skip_rate,
-    )
 
 
 def _snapshot(s: SnapshotRecord) -> SnapshotDto:
@@ -83,7 +66,7 @@ class MetricsService:
             if page_id is not None and await uow.pages.get(page_id) is None:
                 return Err("pages.not_found")
             records, _ = await uow.metrics.published_with_latest(page_id, start, end)
-        measured = [(r, p) for r in records if (p := _performance(r)) is not None]
+        measured = [(r, p) for r in records if (p := performance_of(r)) is not None]
         items = [p for _, p in measured]
         by_id = {p.reel_id: r for r, p in measured}
         top, bottom = top_and_bottom(items, METRICS_TOP_REELS)

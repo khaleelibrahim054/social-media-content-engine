@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Any
 
 from reels.dtos.base import CamelModel
 
@@ -24,4 +25,5 @@ class PublishedReelRecord(CamelModel):
     permalink: str | None
     published_at: datetime
     timezone: str
+    brief: dict[str, Any]
     latest: SnapshotRecord | None

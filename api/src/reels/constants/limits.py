@@ -56,7 +56,7 @@ TELEGRAM_LINK_CODE_BYTES = 6
 RESCHEDULE_SHIFT_DAYS = 1  # the "+1 day" button
 
 # service result keys that mean "nothing to do" for a job (the reel moved on) rather than a failure
-JOB_SKIP_KEYS = frozenset({"reels.job.skipped", "notify.skipped"})
+JOB_SKIP_KEYS = frozenset({"reels.job.skipped", "notify.skipped", "plan.no_free_slots"})
 
 # error text kept in last_error / messages / logs
 LAST_ERROR_MAX_LENGTH = 2000
@@ -86,3 +86,6 @@ MEDIA_CONTENT_TYPE_DEFAULT = "application/octet-stream"
 MEDIA_CACHE_MAX_AGE_SEC = 300
 METRICS_SERIES_MAX_POINTS = 200
 METRICS_TOP_REELS = 5
+PLAN_FEEDBACK_DAYS = 30
+PLAN_HISTORY_LIMIT = 60
+PLAN_WORK_FOLDER = "plan"

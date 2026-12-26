@@ -186,6 +186,7 @@
   "plan.item_in_use": "A reel was already made from this item.",
   "plan.no_free_slots": "There are no free posting slots to plan into.",
   "plan.not_found": "Plan item not found.",
+  "plan.slots_taken": "A posting slot was taken while planning; nothing was added.",
   "publish.container_failed": "Instagram could not process the video.",
   "publish.no_video": "This version has no rendered video yet.",
   "publish.not_connected": "Instagram is not connected for this page.",

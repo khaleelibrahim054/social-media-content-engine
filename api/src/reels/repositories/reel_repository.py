@@ -228,14 +228,25 @@ class ReelRepository(BaseRepository):
         )
         return int(total or 0)
 
-    async def recent_titles(self, page_id: uuid.UUID, limit: int) -> list[str]:
-        rows = await self._session.scalars(
-            select(Reel.title)
+    async def recent_history(self, page_id: uuid.UUID, limit: int) -> list[tuple[str, dict[str, Any]]]:
+        """Title and brief of the page's newest reels, newest first."""
+        rows = await self._session.execute(
+            select(Reel.title, Reel.brief)
             .where(Reel.page_id == page_id, Reel.deleted_at.is_(None))
-            .order_by(Reel.created_at.desc())
+            .order_by(Reel.created_at.desc(), Reel.id)
             .limit(limit)
         )
-        return list(rows)
+        return [(title, brief) for title, brief in rows]
+
+    async def feedback_since(self, page_id: uuid.UUID, since: datetime) -> list[tuple[str, FeedbackSource]]:
+        """Owner comments on the page's reels since a moment, oldest first."""
+        rows = await self._session.execute(
+            select(Feedback.comment, Feedback.source)
+            .join(Reel, Reel.id == Feedback.reel_id)
+            .where(Reel.page_id == page_id, Feedback.created_at >= since, Feedback.deleted_at.is_(None))
+            .order_by(Feedback.created_at, Feedback.id)
+        )
+        return [(comment, source) for comment, source in rows]
 
     async def published_before(self, cutoff: datetime) -> list[ReelRecord]:
         rows = await self._session.scalars(

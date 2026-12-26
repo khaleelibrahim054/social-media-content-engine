@@ -195,7 +195,7 @@ Notes:
 
 ---
 
-- [ ] **Phase 6 — Planning agent**
+- [x] **Phase 6 — Planning agent**
 
 `PlanWeek` per §12 (summaries built by services, `/plan-week` agent run, validation, insertion), manual
 `POST /pages/{id}/plan/generate`, MIN_PLANNED_AHEAD trigger.
@@ -206,6 +206,10 @@ Acceptance:
 - verify green.
 
 Notes:
+
+Built: `PlanningService.plan_week` (from Phase 2) completed with the real summaries — `domain/planning_summary.py` (metrics top/bottom/skip rate/best slot, history with hooks), `services/performance_mapping.py` (shared with `MetricsService`), `ReelRepository.recent_history` / `feedback_since`, `PublishedReelRecord.brief`. Slots re-checked in the insert transaction (`plan.slots_taken`), full calendar is a quiet skip (`JOB_SKIP_KEYS`), unique work dirs, `plan.json` accepts `{"items": …}` or a list. Constants `PLAN_FEEDBACK_DAYS`, `PLAN_HISTORY_LIMIT`, `PLAN_WORK_FOLDER`; locale key `plan.slots_taken`.
+Tests: `api/tests/services/test_planning_service.py` (seeded-metrics summaries, feedback window, no duplicate slot/horizon, invalid output → job Failed with reason and no inserts, missing file, full calendar skip, slot taken mid-run, default Fake agent + MIN_PLANNED_AHEAD trigger, permission).
+Assumptions: 2026-12-26 rows in `docs/decisions.md`. Owner must check on the VPS: a Live `/plan-week` run produces sensible Malayalam hooks.
 
 ---
 

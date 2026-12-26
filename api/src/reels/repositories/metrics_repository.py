@@ -106,6 +106,7 @@ class MetricsRepository(BaseRepository):
                 permalink=reel.permalink,
                 published_at=reel.published_at,
                 timezone=timezone,
+                brief=reel.brief,
                 latest=_snapshot(snapshot) if snapshot else None,
             )
             for reel, timezone, snapshot in rows
