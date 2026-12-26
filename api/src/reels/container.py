@@ -1,6 +1,7 @@
 """Builds repositories, services and integrations; the only module that picks live or fake by mode."""
 
 import asyncio
+from collections.abc import Callable
 from pathlib import Path
 from typing import cast
 
@@ -17,32 +18,46 @@ from reels.domain.job_policy import JobPolicies
 from reels.domain.runtime_settings import RuntimeSettings
 from reels.domain.token_cipher import TokenCipher
 from reels.enums.integration_mode import IntegrationMode
+from reels.enums.storage_backend import StorageBackend
 from reels.integrations.agent.client import AgentClient
 from reels.integrations.agent.fake import FakeAgent
+from reels.integrations.agent.live import LiveAgent
 from reels.integrations.disabled import Disabled
 from reels.integrations.instagram.client import InstagramClient
 from reels.integrations.instagram.fake import FakeInstagram
+from reels.integrations.instagram.live import LiveInstagram
+from reels.integrations.media.client import MediaTools
+from reels.integrations.media.ffmpeg import FfmpegTools
 from reels.integrations.renderer.client import RendererClient
 from reels.integrations.renderer.fake import FakeRenderer
+from reels.integrations.renderer.live import LiveRenderer
 from reels.integrations.storage.client import StorageClient
 from reels.integrations.storage.fake import FakeStorage
+from reels.integrations.storage.live import LiveStorage
+from reels.integrations.storage.s3 import S3Storage
 from reels.integrations.telegram.client import TelegramClient
 from reels.integrations.telegram.fake import FakeTelegram
+from reels.integrations.telegram.live import LiveTelegram
 from reels.integrations.tts.client import TtsClient
 from reels.integrations.tts.fake import FakeTts
+from reels.integrations.tts.live import LiveTts
 from reels.jobs.registry import build_registry
 from reels.jobs.runner import JobRunner, Sleep
 from reels.jobs.scheduler import SchedulerLoop
 from reels.repositories.health_repository import HealthRepository
 from reels.repositories.unit_of_work import UnitOfWork
+from reels.services.approval_buttons import ApprovalButtons
 from reels.services.audit_service import AuditService
 from reels.services.auth_service import AuthService
 from reels.services.generation_service import GenerationService
+from reels.services.generation_workdir import WorkdirBuilder
 from reels.services.health_service import HealthService
 from reels.services.instagram_maintenance_service import InstagramMaintenanceService
 from reels.services.job_enqueuer import JobEnqueuer
 from reels.services.job_failure_service import JobFailureService
 from reels.services.job_service import JobService
+from reels.services.media_service import MediaService
+from reels.services.metrics_service import MetricsService
 from reels.services.notification_service import NotificationService
 from reels.services.page_service import PageService
 from reels.services.plan_service import PlanService
@@ -57,7 +72,13 @@ from reels.services.scheduler_service import SchedulerService
 from reels.services.settings_service import SettingsService
 from reels.services.slot_finder import SlotFinder
 from reels.services.storage_cleanup_service import StorageCleanupService
+from reels.services.telegram_bot_service import TelegramBotService
+from reels.services.telegram_button_actions import TelegramButtonActions
+from reels.services.telegram_commands import TelegramCommands
+from reels.services.telegram_link_service import TelegramLinkService
+from reels.services.telegram_messenger import TelegramMessenger
 from reels.services.user_service import UserService
+from reels.services.voice_service import VoiceService
 from reels.startup_checks import StartupError, ensure_startup_ok
 
 
@@ -82,13 +103,18 @@ def runtime_defaults(settings: Settings) -> RuntimeSettings:
     )
 
 
-def _pick[T](name: str, mode: IntegrationMode, fake: type[T]) -> T:
-    """The integration for a mode: the Fake, a Disabled stand-in (Off), or a refusal (no live client yet)."""
+def _pick[T](
+    name: str, mode: IntegrationMode, fake: Callable[[], T], live: Callable[[], T] | None = None
+) -> T:
+    """The integration for a mode: the Fake, a Disabled stand-in (Off), the Live client, or a refusal (no live
+    client is built yet)."""
     if mode is IntegrationMode.FAKE:
         return fake()
     if mode is IntegrationMode.OFF:
         return cast(T, Disabled(name))
-    raise StartupError(f"{name.upper()}_MODE is Live but the live {name} client is not built yet")
+    if live is None:
+        raise StartupError(f"{name.upper()}_MODE is Live but the live {name} client is not built yet")
+    return live()
 
 
 class Container:
@@ -113,12 +139,45 @@ class Container:
         self._limiter = LoginRateLimiter(
             clock, settings.login_rate_limit_attempts, settings.login_rate_limit_window_sec
         )
-        self.agent: AgentClient = _pick("agent", settings.agent_mode, FakeAgent)
-        self.tts: TtsClient = _pick("tts", settings.tts_mode, FakeTts)
-        self.renderer: RendererClient = _pick("renderer", settings.renderer_mode, FakeRenderer)
-        self.telegram: TelegramClient = _pick("telegram", settings.telegram_mode, FakeTelegram)
-        self.instagram: InstagramClient = _pick("instagram", settings.instagram_mode, FakeInstagram)
-        self.storage: StorageClient = _pick("storage", settings.storage_mode, FakeStorage)
+        self.agent: AgentClient = _pick(
+            "agent",
+            settings.agent_mode,
+            FakeAgent,
+            lambda: LiveAgent(settings.agent_process_env(), settings.agent_max_turns),
+        )
+        self.tts: TtsClient = _pick(
+            "tts",
+            settings.tts_mode,
+            FakeTts,
+            lambda: LiveTts(settings.tts_server_url, settings.tts_timeout_sec),
+        )
+        self.renderer: RendererClient = _pick(
+            "renderer",
+            settings.renderer_mode,
+            lambda: FakeRenderer(settings.fake_render_size_divisor),
+            lambda: LiveRenderer(settings.render_process_env(), settings.render_timeout_sec),
+        )
+        self.media: MediaTools = FfmpegTools()
+        self.telegram: TelegramClient = _pick(
+            "telegram",
+            settings.telegram_mode,
+            FakeTelegram,
+            lambda: LiveTelegram(settings.telegram_bot_token),
+        )
+        self.instagram: InstagramClient = _pick(
+            "instagram",
+            settings.instagram_mode,
+            FakeInstagram,
+            lambda: LiveInstagram(
+                settings.ig_graph_base_url,
+                settings.ig_token_base_url,
+                settings.ig_graph_version,
+                settings.ig_timeout_sec,
+            ),
+        )
+        self.storage: StorageClient = _pick(
+            "storage", settings.storage_mode, FakeStorage, lambda: self._live_storage(settings, clock)
+        )
         self._cipher = TokenCipher(settings.app_encryption_key)
         self._policies = JobPolicies(
             job_timeout_sec=settings.job_timeout_sec,
@@ -131,6 +190,24 @@ class Container:
         self._enqueuer = JobEnqueuer(clock, self._policies)
         self._transitioner = ReelTransitioner(clock)
         self._slots = SlotFinder(settings.slot_search_days)
+
+    @staticmethod
+    def _live_storage(settings: Settings, clock: Clock) -> StorageClient:
+        if settings.storage_backend is StorageBackend.S3:
+            return S3Storage(
+                settings.s3_bucket,
+                settings.s3_region,
+                settings.s3_endpoint_url,
+                settings.aws_access_key_id,
+                settings.aws_secret_access_key,
+            )
+        return LiveStorage(settings.storage_dir, settings.public_base_url, settings.app_secret_key, clock)
+
+    def media_service(self) -> MediaService:
+        return MediaService(self.clock, self.storage, self.settings.app_secret_key)
+
+    def metrics_service(self) -> MetricsService:
+        return MetricsService(self.unit_of_work, self.clock, self.settings_service())
 
     def unit_of_work(self) -> UnitOfWork:
         return UnitOfWork(self.session_factory, self.clock)
@@ -213,6 +290,12 @@ class Container:
             self.settings.ig_token_refresh_days,
         )
 
+    def approval_buttons(self) -> ApprovalButtons:
+        return ApprovalButtons(self.clock, self.settings.approval_token_ttl_hours)
+
+    def telegram_messenger(self) -> TelegramMessenger:
+        return TelegramMessenger(self.unit_of_work, self.clock, self.telegram)
+
     def notification_service(self) -> NotificationService:
         return NotificationService(
             self.unit_of_work,
@@ -220,7 +303,36 @@ class Container:
             self.telegram,
             self.storage,
             self.settings.public_base_url,
-            self.settings.approval_token_ttl_hours,
+            self.approval_buttons(),
+            self.telegram_messenger(),
+        )
+
+    def telegram_link_service(self) -> TelegramLinkService:
+        return TelegramLinkService(
+            self.unit_of_work, self.clock, self.settings.telegram_link_code_ttl_minutes
+        )
+
+    def telegram_bot_service(self) -> TelegramBotService:
+        reels = self.reel_service()
+        messenger = self.telegram_messenger()
+        base_url = self.settings.public_base_url
+        return TelegramBotService(
+            self.unit_of_work,
+            self.telegram,
+            self.settings.allowed_chat_ids(),
+            self.telegram_link_service(),
+            reels,
+            TelegramButtonActions(
+                self.unit_of_work,
+                self.clock,
+                self.telegram,
+                reels,
+                self.approval_buttons(),
+                messenger,
+                base_url,
+            ),
+            TelegramCommands(self.unit_of_work, self.telegram, reels, base_url),
+            messenger,
         )
 
     def publish_service(self) -> PublishService:
@@ -235,13 +347,29 @@ class Container:
             self.settings.ig_media_url_ttl_sec,
         )
 
+    def voice_service(self) -> VoiceService:
+        return VoiceService(
+            self.unit_of_work, self.tts, self.storage, self.media, self.settings.tts_model_version
+        )
+
     def generation_service(self) -> GenerationService:
+        styles = _split(self.settings.tts_styles)
+        workdirs = WorkdirBuilder(
+            Path(self.settings.studio_dir), Path(self.settings.work_dir), self.storage, styles
+        )
         return GenerationService(
             self.reel_lifecycle_service(),
+            self.settings_service(),
+            workdirs,
+            self.voice_service(),
             self.agent,
+            self.renderer,
+            self.media,
+            self.storage,
             self.clock,
-            Path(self.settings.work_dir),
             self.settings.agent_timeout_sec,
+            self.settings.telegram_max_video_mb,
+            styles,
         )
 
     def planning_service(self) -> PlanningService:

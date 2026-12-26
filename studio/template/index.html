@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ml" data-resolution="portrait">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1080, height=1920" />
+    <link rel="stylesheet" href="fonts/fonts.css" />
+    <link rel="stylesheet" href="brand.css" />
+    <link rel="stylesheet" href="components/caption.css" />
+    <script src="vendor/gsap.min.js"></script>
+    <script src="components/caption.js"></script>
+  </head>
+  <body>
+    <!-- Sample: 2 scenes (3 s + 3 s). The agent rewrites scenes to match durations.json exactly. -->
+    <div id="root" data-composition-id="main" data-start="0" data-duration="6" data-width="1080" data-height="1920">
+      <div id="s1" class="clip reel-scene" data-start="0" data-duration="3" data-track-index="0">
+        <div class="reel-bar" id="bar1"></div>
+        <div class="reel-caption" id="cap1" lang="ml"><div class="line">ഈ ഓണത്തിന് <span class="accent">പായസം</span></div></div>
+      </div>
+      <div id="s2" class="clip reel-scene" data-start="3" data-duration="3" data-track-index="0">
+        <div class="reel-bar" id="bar2"></div>
+        <div class="reel-caption" id="cap2" lang="ml"><div class="line">ഇപ്പോൾ ഓർഡർ ചെയ്യൂ</div></div>
+      </div>
+      <div class="safe-guides"></div>
+    </div>
+    <script>
+      window.__timelines = window.__timelines || {};
+      const tl = gsap.timeline({ paused: true });
+      ReelKit.bar(tl, "#bar1", 0);
+      ReelKit.caption(tl, "#cap1", 0, 3);
+      ReelKit.bar(tl, "#bar2", 3);
+      ReelKit.caption(tl, "#cap2", 3, 3);
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

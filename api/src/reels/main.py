@@ -17,7 +17,7 @@ from reels.dtos.error import ErrorDto
 from reels.errors import ApiError
 from reels.logging import configure_logging
 from reels.messages import message_for
-from reels.routers import audit, auth, health, jobs, pages, plans, reels, roles, users
+from reels.routers import audit, auth, health, jobs, media, metrics, pages, plans, reels, roles, users
 from reels.routers import settings as settings_router
 
 
@@ -62,6 +62,8 @@ def create_app(settings: Settings | None = None, clock: Clock | None = None) -> 
         plans.router,
         reels.router,
         jobs.router,
+        media.router,
+        metrics.router,
         settings_router.router,
     ):
         app.include_router(router, prefix=API_PREFIX)

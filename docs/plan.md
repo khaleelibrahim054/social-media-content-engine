@@ -75,7 +75,7 @@ Owner must check on the VPS: nothing yet — first run `uv run alembic upgrade h
 
 ---
 
-- [ ] **Phase 2 — Reel domain, jobs runner, scheduler, integrations skeleton**
+- [x] **Phase 2 — Reel domain, jobs runner, scheduler, integrations skeleton**
 
 `domain/reel_workflow.py` (state machine §5), `domain/slots.py`, `ReelService` (approve, comment, reschedule, drop,
 retry, regenerate, create from plan item), `PageService`, `PlanService`, `SettingsService` (app_settings with config
@@ -109,7 +109,7 @@ Owner must check on the VPS: nothing yet.
 
 ---
 
-- [ ] **Phase 3 — Studio template and generation pipeline**
+- [x] **Phase 3 — Studio template and generation pipeline**
 
 `studio/template/`: HyperFrames project via `npx hyperframes init` (pin the version), adapted to 1080×1920 @ 30 fps
 with brand CSS variables, self-hosted Malayalam fonts (copy woff2 files from the npm packages
@@ -132,9 +132,19 @@ Acceptance:
 
 Notes:
 
+Built:
+- **Studio template** (`studio/template/`): `npx hyperframes@0.10.69 init` (portrait), pinned in `package.json`; `brand.css` (brand slots, safe area 250/400 px, hidden guides), `fonts/` (Manjari + Noto Sans Malayalam woff2 from `@fontsource`, `fonts.css`), `vendor/gsap.min.js` (self-hosted), `components/caption.{css,js}` (caption, accent bar, logo end card), a 2-scene Malayalam sample `index.html`. **Agent** (`studio/agent/`): runtime `CLAUDE.md` (+ template notes), the four commands, and the four needed HyperFrames skills (`skills-lock.json`).
+- **API**: `domain/script_schema.py`, `domain/scene_audio.py`; `services/generation_service.py` (full §7 pipeline), `generation_workdir.py`, `generation_log.py`, `voice_service.py` (scene audio cache), `storage_keys.py`; `integrations/media/` (ffmpeg: duration, padded concat, frames, preview compress), `integrations/process.py` (process-group kill), `agent/live.py`, `renderer/live.py`, `tts/live.py`; `repositories/scene_audio_repository.py`; migration `0004` (`reel_versions.check_problems`); `constants/generation.py`; settings `TTS_STYLES`, `TTS_TIMEOUT_SEC`, `FAKE_RENDER_SIZE_DIVISOR`; locale keys; container wiring.
+- **tts-server** (`tts-server/`): FastAPI `/health`, `/voices`, `/synthesize`; `mozhi_adapter.py` is the only Mozhi file (ONNX/torch, lazy imports); number normalisation (`normalise.py`, `number_words.py`); 58 tests with the adapter mocked.
+- **Tests**: `tests/services/test_generation_pipeline.py` (MP4 + 3 thumbnails + durations, voice padding, cache reuse on regenerate, script retry, frame-check retry, failures), `tests/domain/test_script_schema.py`, `tests/integrations/{test_media_tools,test_live_clients,test_render_template}.py` (fake `claude`/`npm` on PATH: success, non-zero exit, invalid JSON, timeout kills the group), `tests/test_studio.py`.
+- **Review fixes**: allow-listed subprocess environments, voice/asset validation, orphan-media cleanup, stale preview, compose retry failure handling.
+
+Assumptions: see the 2026-12-24 rows in `docs/decisions.md`. Not built here: Live storage client and the signed media route (Phase 5).
+Owner must check on the VPS: `npx hyperframes` can render (Chromium deps, first render downloads the pinned CLI — pre-install it in the studio-runner image, Phase 9); Mozhi model download and `/synthesize` quality (Malayalam sandhi forms in `tts-server/tests/test_normalise.py` should be read by a native speaker); `claude -p` runs with the agent credential; one Live reel end to end.
+
 ---
 
-- [ ] **Phase 4 — Telegram approval loop**
+- [x] **Phase 4 — Telegram approval loop**
 
 `reels bot` (python-telegram-bot, long polling), allowed chats, approval tokens (§3), NotifyApproval/SendReminder
 handlers, buttons, force-reply comments, `/comment`, `/status`, `/queue`, `/link <code>`, reschedule sub-menu, button
@@ -148,9 +158,17 @@ Acceptance:
 
 Notes:
 
+- **Bot logic** (framework-free, in `api/src/reels/services/`): `telegram_bot_service.py` (chat allow-list, sender → linked user, text/command dispatch, force-reply and `/comment` feedback), `telegram_button_actions.py` (token checks, approve / changes prompt / reschedule menu / next free slot / +1 day / drop), `telegram_commands.py` (`/status`, `/queue`, `/help`), `telegram_link_service.py` (`/link <code>`, `POST /me/telegram-link`, Telegram sender → `Actor`), `telegram_messenger.py` (sent-message log, button cleanup, token revocation), `approval_buttons.py` (token-carrying keyboards, shared with `notification_service.py`, which now records its messages and clears older versions' buttons once the new one is sent).
+- **Adapter and clients**: `api/src/reels/bot/` (`handlers.py` Update → DTO, `app.py` application + polling runner, `bot_service.py` Protocol), `integrations/telegram/live.py` (`LiveTelegram`, python-telegram-bot), Fake records `force_reply`/`callback_id`; `reels bot` CLI command (refuses unless `TELEGRAM_MODE=Live`); container wires Live Telegram, the bot service and link service.
+- **Data**: migration `0005` (`telegram_messages`, `telegram_link_codes`, `plus_one_day` approval action), models, `telegram_message_repository.py`, `telegram_link_repository.py`, token `release`/`invalidate_for_reel`, `UserRepository.get_by_telegram_id/set_telegram_user_id`, `ReelRepository.with_statuses`, `ReelService.open_reels`.
+- **Config/constants/locale**: `TELEGRAM_LINK_CODE_TTL_MINUTES` (+ `.env.example`), `Settings.allowed_chat_ids()` with a startup check, `constants/telegram.py`, `constants/telegram_api.py`, new limits, audit actions `telegram.*`, enum `TelegramMessageKind`, locale keys. `.gitignore` fixed so `api/src/reels/db/models/` is tracked (see decisions).
+- **Tests**: `tests/services/test_telegram_bot.py` (approve, stale, changes→feedback→RegenerateReel, `/comment`, unknown chat, unlinked, permissions, reschedule next slot / +1 day, drop, single-use, expiry, cleanup on new version, lists, link flow), `tests/bot/test_handlers.py` (real PTB `Update` objects), `tests/integrations/test_live_telegram.py` (respx), API/CLI/startup tests. Error alerts for FAILED/Dead jobs are Phase 2's `JobFailureService` (tested in `test_job_runner.py`).
+- Assumptions: see the 2026-12-24 Telegram rows in `docs/decisions.md`; ideas from the review in `docs/ideas.md`.
+- **Owner must check on the VPS**: create the bot with @BotFather, set `TELEGRAM_BOT_TOKEN`, `TELEGRAM_MODE=Live`, `TELEGRAM_ALLOWED_CHAT_IDS` (your chat id) and each page's `telegram_chat_id`; run `reels bot`; get a link code (`POST /me/telegram-link`, the Profile screen comes with the dashboard phase), send `/link <code>`; then send one reel through Approve, Changes (reply to the prompt), Reschedule and Drop. Inline URL buttons ("Open in dashboard") need a public HTTPS `PUBLIC_BASE_URL`; videos over 50 MB must use the preview copy.
+
 ---
 
-- [ ] **Phase 5 — Instagram publishing, metrics, token refresh**
+- [x] **Phase 5 — Instagram publishing, metrics, token refresh**
 
 Live Instagram client (httpx) per §8, Fake account, `PublishReel` (idempotent, publishing-limit check, container
 polling with timeout), `CollectMetrics`, `RefreshIgToken`, page "Test Instagram/Telegram" endpoints, signed public
@@ -164,6 +182,16 @@ Acceptance:
 - verify green.
 
 Notes:
+
+- **Already in place from Phase 2** (verified, extended and tested here): `PublishService` (idempotent, publishing-limit check, container polling with timeout), `InstagramMaintenanceService` (`CollectMetrics`, `RefreshIgToken`), the `PublishReel`/`CollectMetrics`/`RefreshIgToken` handlers, `FakeInstagram`, the page "Test Instagram/Telegram" endpoints.
+- **Live Instagram**: `integrations/instagram/live.py` (`LiveInstagram`, httpx, every call in spec §8), `constants/instagram_api.py` (error codes, metric names), `InstagramTokenError` / `InstagramRateLimitError`, config `IG_GRAPH_BASE_URL`, `IG_TOKEN_BASE_URL`, `IG_TIMEOUT_SEC`. Token errors fail the reel/metrics with a clear message (`publish.token_expired`, `metrics.token_expired`); rate limits retry. Container status `PUBLISHED` (a crash lost the media id) fails the reel with `publish.possibly_posted` without ever posting again.
+- **Approval gate**: still checked under the row lock in `begin_publish`, and now again in `ReelLifecycleService.confirm_publish` just before `media_publish` (the container can take minutes).
+- **Storage**: `integrations/storage/live.py` (local disk, signed URLs), `s3.py` (boto3, presigned), `domain/media_token.py`, `domain/http_range.py`, `services/media_service.py`, `routers/media.py` (`GET /api/v1/media/<token>`, public, expiring, `Range`). Startup refuses Live local storage without `APP_SECRET_KEY` and Live Instagram without `APP_ENCRYPTION_KEY`. `boto3` added.
+- **Metrics**: `domain/metrics_summary.py` (engagement, weighted skip rate, best time, top/bottom), `services/metrics_service.py`, `routers/metrics.py` (`GET /metrics/overview`, `GET /metrics/reels`, `metrics:view`), `dtos/metrics.py`, `repositories/metrics_records.py` + `MetricsRepository.published_with_latest/series`. Migration `0006` (index `reels (page_id, published_at)`). `httpx`/`httpcore` loggers held at WARNING (URLs can carry tokens).
+- **Container**: Live Instagram and storage wired by mode/backend; `media_service()`, `metrics_service()`.
+- **Tests**: `integrations/test_live_instagram.py` (respx, every call, ERROR/EXPIRED container, 190 token, rate limits, no token leak), `test_live_storage.py`, `domain/test_media_and_metrics_domain.py`, `services/test_publish_jobs.py` (job run twice, crash after media id, container reuse, stale version, re-check before publish, expired token, rate limit, slow container, PUBLISHED container), `services/test_metrics_service.py`, `api/test_media_and_metrics_api.py`, startup checks.
+- Assumptions: see the 2026-12-25 rows in `docs/decisions.md`; ideas in `docs/ideas.md`. The full suite takes ~17 min (real renders).
+- **Owner must check on the VPS**: create a Meta app with `instagram_business_basic`, `instagram_business_content_publish`, `instagram_business_manage_insights`; store each page's long-lived token via the page editor; set `INSTAGRAM_MODE=Live`, `STORAGE_MODE=Live`, a real `APP_SECRET_KEY`/`APP_ENCRYPTION_KEY` and an HTTPS `PUBLIC_BASE_URL` (Instagram downloads the video from `/api/v1/media/...`, so Caddy must route `/api/*` publicly). **Confirm the Graph host**: tokens from Instagram Login normally work on `graph.instagram.com`; if "Test Instagram" fails with a token error, set `IG_GRAPH_BASE_URL=https://graph.instagram.com`. Then publish one approved reel and check metrics after the first `CollectMetrics`.
 
 ---
 

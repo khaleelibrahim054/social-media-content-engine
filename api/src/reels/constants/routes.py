@@ -8,6 +8,7 @@ AUTH_LOGOUT_PATH = "/auth/logout"
 AUTH_RESET_REQUEST_PATH = "/auth/password/reset-request"
 AUTH_RESET_PATH = "/auth/password/reset"
 ME_PATH = "/me"
+ME_TELEGRAM_LINK_PATH = "/me/telegram-link"
 
 USERS_PATH = "/users"
 USER_PATH = "/users/{user_id}"
@@ -56,3 +57,7 @@ SESSION_COOKIE_NAME = "reels_session"
 CSRF_HEADER_NAME = "X-CSRF-Token"
 
 DASHBOARD_REEL_PATH = "/reels/{reel_id}"
+
+MEDIA_PATH = "/media/{token}"
+METRICS_OVERVIEW_PATH = "/metrics/overview"
+METRICS_REELS_PATH = "/metrics/reels"

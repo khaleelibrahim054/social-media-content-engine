@@ -58,6 +58,20 @@ def startup_problems(settings: Settings) -> list[str]:
         problems.append("AGENT_MODE is Live but neither ANTHROPIC_API_KEY nor CLAUDE_CODE_OAUTH_TOKEN is set")
     if modes["telegram"] is IntegrationMode.LIVE and not settings.telegram_bot_token:
         problems.append("TELEGRAM_MODE is Live but TELEGRAM_BOT_TOKEN is not set")
+    try:
+        settings.allowed_chat_ids()
+    except ValueError:
+        problems.append("TELEGRAM_ALLOWED_CHAT_IDS must be comma-separated chat ids (numbers)")
+    if modes["instagram"] is IntegrationMode.LIVE and not settings.app_encryption_key:
+        problems.append(
+            "INSTAGRAM_MODE is Live but APP_ENCRYPTION_KEY is not set (page tokens are stored encrypted)"
+        )
+    if (
+        modes["storage"] is IntegrationMode.LIVE
+        and settings.storage_backend is StorageBackend.LOCAL
+        and not settings.app_secret_key
+    ):
+        problems.append("STORAGE_BACKEND is local but APP_SECRET_KEY is not set (it signs the media links)")
     s3_keys = settings.s3_bucket and settings.aws_access_key_id and settings.aws_secret_access_key
     if (
         modes["storage"] is IntegrationMode.LIVE

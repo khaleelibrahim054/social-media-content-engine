@@ -9,12 +9,14 @@ from reels.constants.routes import (
     AUTH_RESET_PATH,
     AUTH_RESET_REQUEST_PATH,
     ME_PATH,
+    ME_TELEGRAM_LINK_PATH,
     SESSION_COOKIE_NAME,
 )
 from reels.container import Container
 from reels.dependencies import get_container
 from reels.dtos.auth import LoginDto, MeDto, ResetPasswordDto, ResetRequestDto
 from reels.dtos.common import OkDto
+from reels.dtos.telegram import LinkCodeDto
 from reels.errors import unwrap
 
 router = APIRouter(tags=["auth"])
@@ -73,3 +75,11 @@ async def reset_password(
     ip = request.client.host if request.client else None
     unwrap(await container.auth_service().reset_password(body.token, body.password, ip))
     return OkDto()
+
+
+@router.post(ME_TELEGRAM_LINK_PATH, response_model=LinkCodeDto, status_code=201)
+async def create_telegram_link_code(
+    auth: Authenticated = Depends(require_permission()), container: Container = Depends(get_container)
+) -> LinkCodeDto:
+    """A one-time code to send to the bot as `/link <code>`."""
+    return unwrap(await container.telegram_link_service().issue_code(auth.actor))

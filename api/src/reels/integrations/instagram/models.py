@@ -8,6 +8,7 @@ class ContainerStatus(StrEnum):
     FINISHED = "FINISHED"
     ERROR = "ERROR"
     EXPIRED = "EXPIRED"
+    PUBLISHED = "PUBLISHED"
 
 
 @dataclass(frozen=True)

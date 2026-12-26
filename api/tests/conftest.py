@@ -1,5 +1,6 @@
 import os
 from collections.abc import AsyncIterator, Iterator
+from pathlib import Path
 
 import httpx
 import pytest
@@ -21,8 +22,11 @@ def settings(tmp_path_factory: pytest.TempPathFactory) -> Settings:
         argon2_time_cost=1,
         argon2_memory_kib=8,
         argon2_parallelism=1,
+        app_secret_key="test-signing-secret",
         app_encryption_key=Fernet.generate_key().decode(),
         work_dir=str(tmp_path_factory.mktemp("work")),
+        studio_dir=str(Path(__file__).resolve().parents[2] / "studio"),
+        fake_render_size_divisor=4,
     )
     # One database per pytest process: concurrent runs must not truncate each other's data.
     cfg.test_database_url = f"{cfg.test_database_url}_{os.getpid()}"

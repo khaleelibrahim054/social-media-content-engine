@@ -1,14 +1,13 @@
-import secrets
 import uuid
-from datetime import timedelta
 
 from reels.clock_protocol import Clock
-from reels.constants.limits import APPROVAL_TOKEN_LENGTH, ERROR_TEXT_MAX_LENGTH, TELEGRAM_CAPTION_MAX_LENGTH
+from reels.constants.limits import ERROR_TEXT_MAX_LENGTH, TELEGRAM_CAPTION_MAX_LENGTH
 from reels.constants.routes import DASHBOARD_REEL_PATH
 from reels.domain.timefmt import format_local
 from reels.enums.approval_action import ApprovalAction
 from reels.enums.job_type import JobType
 from reels.enums.reel_status import ReelStatus
+from reels.enums.telegram_message_kind import TelegramMessageKind
 from reels.integrations.storage.client import StorageClient
 from reels.integrations.telegram.client import TelegramClient
 from reels.integrations.telegram.models import Button
@@ -17,8 +16,8 @@ from reels.repositories.page_repository import PageRecord
 from reels.repositories.reel_repository import ReelRecord
 from reels.repositories.unit_of_work import UnitOfWork, UnitOfWorkFactory
 from reels.result import Err, Ok, Result
-
-CALLBACK_PREFIX = "a:"
+from reels.services.approval_buttons import ApprovalButtons, ButtonRows
+from reels.services.telegram_messenger import TelegramMessenger
 
 
 class NotificationService:
@@ -32,14 +31,16 @@ class NotificationService:
         telegram: TelegramClient,
         storage: StorageClient,
         public_base_url: str,
-        token_ttl_hours: int,
+        buttons: ApprovalButtons,
+        messenger: TelegramMessenger,
     ) -> None:
         self._uow = uow_factory
         self._clock = clock
         self._telegram = telegram
         self._storage = storage
         self._base_url = public_base_url.rstrip("/")
-        self._token_ttl = timedelta(hours=token_ttl_hours)
+        self._buttons = buttons
+        self._messenger = messenger
 
     async def notify_approval(self, reel_id: uuid.UUID, version: int) -> Result[None]:
         """Sends the video (text only while no render exists) with Approve, Changes, Reschedule, Drop."""
@@ -52,7 +53,7 @@ class NotificationService:
                 return Err("notify.skipped")
             stored = await uow.reels.get_version(reel_id, version)
             assert stored is not None
-            buttons = await self._buttons(
+            buttons = await self._buttons.build(
                 uow,
                 reel,
                 [
@@ -67,14 +68,24 @@ class NotificationService:
                 ],
             )
             await uow.commit()
-        text = self._caption(reel, page, version, stored.caption, stored.hashtags, stored.changes_summary)
+        text = self._caption(
+            reel,
+            page,
+            version,
+            stored.caption,
+            stored.hashtags,
+            stored.changes_summary,
+            stored.check_problems,
+        )
         chat_id = page.telegram_chat_id
         assert chat_id is not None
         key = stored.preview_key or stored.video_key
         if key:
-            await self._telegram.send_video(chat_id, await self._storage.get(key), text, buttons)
+            sent = await self._telegram.send_video(chat_id, await self._storage.get(key), text, buttons)
         else:
-            await self._telegram.send_message(chat_id, text, buttons)
+            sent = await self._telegram.send_message(chat_id, text, buttons)
+        await self._messenger.record(reel_id, version, chat_id, sent, TelegramMessageKind.APPROVAL)
+        await self._messenger.clear_buttons(reel_id, below_version=version)  # only once the new one is out
         return Ok(None)
 
     async def send_reminder(self, reel_id: uuid.UUID, missed: bool) -> Result[None]:
@@ -90,7 +101,7 @@ class NotificationService:
                 text = message_for("telegram.reminder_missed").format(
                     title=reel.title, page=page.name, when=when
                 )
-                rows = [
+                rows: ButtonRows = [
                     [("telegram.btn_next_slot", ApprovalAction.NEXT_FREE_SLOT)],
                     [("telegram.btn_drop", ApprovalAction.DROP)],
                 ]
@@ -104,14 +115,17 @@ class NotificationService:
                         ("telegram.btn_changes", ApprovalAction.CHANGES),
                     ]
                 ]
-            buttons = await self._buttons(uow, reel, rows)
+            buttons = await self._buttons.build(uow, reel, rows)
             buttons.append(
                 [Button(label=message_for("telegram.btn_dashboard"), url=self._dashboard_url(reel_id))]
             )
             await uow.commit()
         chat_id = page.telegram_chat_id
         assert chat_id is not None
-        await self._telegram.send_message(chat_id, text, buttons)
+        sent = await self._telegram.send_message(chat_id, text, buttons)
+        await self._messenger.record(
+            reel_id, reel.current_version, chat_id, sent, TelegramMessageKind.REMINDER
+        )
         async with self._uow() as uow:  # only now does the scheduler count the reminder as sent
             await uow.reels.update(reel_id, reminder_sent_at=self._clock.now())
             await uow.commit()
@@ -157,20 +171,6 @@ class NotificationService:
             return Err("notify.no_chat")
         return Ok((reel, page))
 
-    async def _buttons(
-        self, uow: UnitOfWork, reel: ReelRecord, rows: list[list[tuple[str, ApprovalAction]]]
-    ) -> list[list[Button]]:
-        expires = self._clock.now() + self._token_ttl
-        out: list[list[Button]] = []
-        for row in rows:
-            buttons: list[Button] = []
-            for label_key, action in row:
-                token = secrets.token_urlsafe(APPROVAL_TOKEN_LENGTH)[:APPROVAL_TOKEN_LENGTH]
-                await uow.approval_tokens.add(token, reel.id, reel.current_version, action, expires)
-                buttons.append(Button(label=message_for(label_key), data=f"{CALLBACK_PREFIX}{token}"))
-            out.append(buttons)
-        return out
-
     def _dashboard_url(self, reel_id: uuid.UUID) -> str:
         return self._base_url + DASHBOARD_REEL_PATH.format(reel_id=reel_id)
 
@@ -182,6 +182,7 @@ class NotificationService:
         caption: str,
         hashtags: list[str],
         changes: str | None,
+        problems: list[str],
     ) -> str:
         lines = [
             message_for("telegram.approval_title").format(title=reel.title, page=page.name, version=version),
@@ -192,4 +193,6 @@ class NotificationService:
         ]
         if changes:
             lines += ["", message_for("telegram.approval_changes").format(changes=changes)]
+        if problems:
+            lines += ["", message_for("telegram.approval_problems").format(problems="; ".join(problems))]
         return "\n".join(lines).strip()[:TELEGRAM_CAPTION_MAX_LENGTH]

@@ -71,6 +71,7 @@ def _version(v: ReelVersion) -> ReelVersionDto:
         caption=v.caption,
         hashtags=v.hashtags,
         durations=v.durations,
+        check_problems=v.check_problems,
         video_key=v.video_key,
         preview_key=v.preview_key,
         thumbnail_key=v.thumbnail_key,
@@ -188,6 +189,16 @@ class ReelRepository(BaseRepository):
         )
         return [_record(r) for r in rows]
 
+    async def with_statuses(self, statuses: Collection[ReelStatus], limit: int) -> list[ReelRecord]:
+        """Reels in any of `statuses`, soonest slot first."""
+        rows = await self._session.scalars(
+            select(Reel)
+            .where(Reel.status.in_(statuses), Reel.deleted_at.is_(None))
+            .order_by(Reel.scheduled_at, Reel.id)
+            .limit(limit)
+        )
+        return [_record(r) for r in rows]
+
     async def published_since(self, since: datetime) -> list[ReelRecord]:
         rows = await self._session.scalars(
             select(Reel).where(
@@ -258,6 +269,7 @@ class ReelRepository(BaseRepository):
                 created_by=created_by,
                 changes_summary=changes_summary,
                 durations=media.durations,
+                check_problems=media.check_problems,
                 video_key=media.video_key,
                 preview_key=media.preview_key,
                 thumbnail_key=media.thumbnail_key,

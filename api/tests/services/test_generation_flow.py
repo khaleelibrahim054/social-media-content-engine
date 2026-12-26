@@ -80,8 +80,7 @@ async def test_full_path_to_published(
     await container.scheduler_service().tick()
     await _drain(container)
     reel = await _reel(container, reel_id)
-    # no video_key on the skeleton version → publishing fails cleanly instead of posting
-    assert reel.status is S.FAILED and instagram.published == []
+    assert reel.status is S.PUBLISHED and len(instagram.published) == 1
 
 
 async def test_invalid_agent_output_fails_the_reel(

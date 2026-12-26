@@ -1,4 +1,5 @@
 import uuid
+from collections.abc import Collection
 from datetime import datetime
 
 from reels.auth.actor import Actor
@@ -84,6 +85,18 @@ class ReelService:
                 feedback=await uow.reels.feedback(reel_id),
                 timeline=list(reversed(timeline)),
             )
+
+    async def open_reels(
+        self, actor: Actor, statuses: Collection[ReelStatus], limit: int
+    ) -> Result[list[ReelDto]]:
+        """Reels still moving through the workflow (for the Telegram /status and /queue lists)."""
+        if not actor.can(Permission.REELS_VIEW):
+            return Err("auth.forbidden")
+        async with self._uow() as uow:
+            reels = await uow.reels.with_statuses(statuses, limit)
+            names = await self._page_names(uow)
+        now = self._clock.now()
+        return Ok([reel_dto(r, names.get(r.page_id, ""), now) for r in reels])
 
     async def calendar(
         self, date_from: datetime, date_to: datetime, page_id: uuid.UUID | None

@@ -14,8 +14,11 @@ from reels.repositories.plan_repository import PlanRepository
 from reels.repositories.reel_repository import ReelRepository
 from reels.repositories.reset_token_repository import ResetTokenRepository
 from reels.repositories.role_repository import RoleRepository
+from reels.repositories.scene_audio_repository import SceneAudioRepository
 from reels.repositories.session_repository import SessionRepository
 from reels.repositories.settings_repository import SettingsRepository
+from reels.repositories.telegram_link_repository import TelegramLinkRepository
+from reels.repositories.telegram_message_repository import TelegramMessageRepository
 from reels.repositories.user_repository import UserRepository
 
 
@@ -36,6 +39,9 @@ class UnitOfWork:
     settings: SettingsRepository
     approval_tokens: ApprovalTokenRepository
     metrics: MetricsRepository
+    scene_audio: SceneAudioRepository
+    telegram_messages: TelegramMessageRepository
+    telegram_links: TelegramLinkRepository
 
     def __init__(self, session_factory: async_sessionmaker[AsyncSession], clock: Clock) -> None:
         self._session_factory = session_factory
@@ -57,6 +63,9 @@ class UnitOfWork:
         self.settings = SettingsRepository(session, self._clock)
         self.approval_tokens = ApprovalTokenRepository(session, self._clock)
         self.metrics = MetricsRepository(session, self._clock)
+        self.scene_audio = SceneAudioRepository(session, self._clock)
+        self.telegram_messages = TelegramMessageRepository(session, self._clock)
+        self.telegram_links = TelegramLinkRepository(session, self._clock)
         return self
 
     async def __aexit__(

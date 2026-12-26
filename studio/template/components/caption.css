@@ -1,0 +1,66 @@
+/* Caption component: a large, centred line inside the safe area. */
+.reel-scene {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+
+.reel-caption {
+  position: absolute;
+  left: var(--safe-side);
+  right: var(--safe-side);
+  top: var(--safe-top);
+  bottom: var(--safe-bottom);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  color: var(--brand-ink);
+  font-size: 96px; /* never below 48 px */
+  font-weight: 700;
+  line-height: 1.6;
+  text-wrap: balance;
+}
+
+.reel-caption .line {
+  max-width: 100%;
+}
+
+.reel-caption .accent {
+  color: var(--brand-secondary);
+}
+
+.reel-bar {
+  position: absolute;
+  left: var(--safe-side);
+  width: 160px;
+  height: 14px;
+  border-radius: 7px;
+  background: var(--brand-primary);
+  top: calc(var(--safe-top) + 40px);
+}
+
+/* End card: logo slot + call to action. */
+.reel-endcard {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 48px;
+  padding: var(--safe-top) var(--safe-side) var(--safe-bottom);
+  background: var(--brand-primary);
+  color: var(--brand-ink);
+  text-align: center;
+}
+.reel-endcard img.logo {
+  max-width: 480px;
+  max-height: 480px;
+  object-fit: contain;
+}
+.reel-endcard .cta {
+  font-size: 72px;
+  font-weight: 700;
+  line-height: 1.6;
+}
