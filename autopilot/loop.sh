@@ -46,7 +46,8 @@ run_claude() {
     log "claude: $name"
     timeout "$PHASE_TIMEOUT" claude "${args[@]}" 2>"$err" | tee "$out" | live_view
     local code=${PIPESTATUS[0]}
-    if tail -n 5 "$out" "$err" 2>/dev/null | grep -Eqi 'usage limit|rate.?limit|overloaded|"status":429'; then
+    # Ignore informational rate_limit_event lines with "status":"allowed" — only real refusals count.
+    if tail -n 5 "$out" "$err" 2>/dev/null | grep -v '"status":"allowed"' | grep -Eqi 'usage limit|rate.?limit|overloaded|"status":429'; then
       waits=$((waits + 1))
       log "usage/rate limit hit — sleeping ${RATE_LIMIT_SLEEP_MIN}m (wait $waits)"
       sleep "$((RATE_LIMIT_SLEEP_MIN * 60))"
