@@ -9,7 +9,11 @@ AUDIO_RATE = 44100
 
 async def _run(program: str, *args: str) -> str:
     proc = await asyncio.create_subprocess_exec(
-        program, *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE
+        program,
+        *args,
+        stdin=asyncio.subprocess.DEVNULL,  # ffmpeg polls stdin for keys and can stall on an inherited pipe
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
     )
     try:
         out, err = await asyncio.wait_for(proc.communicate(), FFMPEG_TIMEOUT_SEC)

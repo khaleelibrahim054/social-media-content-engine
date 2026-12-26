@@ -13,6 +13,7 @@ class Feedback(Entity):
     __table_args__ = (
         Index("ix_feedback_reel_id_version", "reel_id", "version"),
         Index("ix_feedback_user_id", "user_id"),
+        Index("ix_feedback_created_at", "created_at"),
     )
 
     reel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("reels.id", ondelete="RESTRICT"))

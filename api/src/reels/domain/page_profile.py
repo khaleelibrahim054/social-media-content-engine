@@ -4,6 +4,7 @@ import re
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic.alias_generators import to_camel
 
 from reels.constants.limits import (
     HASHTAG_MAX_COUNT,
@@ -15,8 +16,13 @@ from reels.constants.limits import (
 HEX_COLOUR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
 
-class Brand(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class ProfileModel(BaseModel):
+    """Stored in snake_case (the runtime agent reads it); the API speaks camelCase and accepts both."""
+
+    model_config = ConfigDict(extra="forbid", alias_generator=to_camel, populate_by_name=True)
+
+
+class Brand(ProfileModel):
     primary: str
     secondary: str
     font: str
@@ -29,21 +35,18 @@ class Brand(BaseModel):
         return value
 
 
-class Voice(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class Voice(ProfileModel):
     name: str
     default_emotion: str
     style: str | None = None
 
 
-class LengthRange(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class LengthRange(ProfileModel):
     min: int = Field(ge=REEL_LENGTH_MIN_SEC, le=REEL_LENGTH_MAX_SEC)
     max: int = Field(ge=REEL_LENGTH_MIN_SEC, le=REEL_LENGTH_MAX_SEC)
 
 
-class PageProfile(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+class PageProfile(ProfileModel):
     about: str = Field(max_length=TEXT_LONG_MAX_LENGTH)
     audience: str = Field(max_length=TEXT_LONG_MAX_LENGTH)
     tone: str = Field(max_length=TEXT_LONG_MAX_LENGTH)

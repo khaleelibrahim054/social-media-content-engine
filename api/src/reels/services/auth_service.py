@@ -8,7 +8,7 @@ from reels.auth.rate_limiter import LoginRateLimiter
 from reels.auth.tokens import hash_token, new_token
 from reels.clock_protocol import Clock
 from reels.constants.audit_actions import AuditAction, AuditEntity
-from reels.constants.limits import CSRF_TOKEN_BYTES, SESSION_TOKEN_BYTES, SESSION_TOUCH_SEC
+from reels.constants.limits import CSRF_TOKEN_BYTES, SECONDS_PER_HOUR, SESSION_TOKEN_BYTES, SESSION_TOUCH_SEC
 from reels.domain.auth_policy import AuthPolicy
 from reels.domain.email import normalize_email
 from reels.domain.passwords import password_error
@@ -72,7 +72,11 @@ class AuthService:
             await uow.audit.add(audit_entry(user_actor, AuditAction.AUTH_SIGN_IN, AuditEntity.USER, user.id))
             me = await self._me(uow, user, session.csrf_token)
             await uow.commit()
-        return Ok(LoginResult(session_token=token, max_age_sec=self._policy.session_ttl_hours * 3600, me=me))
+        return Ok(
+            LoginResult(
+                session_token=token, max_age_sec=self._policy.session_ttl_hours * SECONDS_PER_HOUR, me=me
+            )
+        )
 
     async def _failed(
         self, uow: UnitOfWork, actor: Actor, user: UserRecord | None, email: str, why: str

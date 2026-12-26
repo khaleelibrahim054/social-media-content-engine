@@ -16,6 +16,7 @@ import { StatTile } from "../components/stat-tile";
 import { UpcomingList } from "../components/upcoming-list";
 import { useOverview } from "../hooks/use-overview";
 import { windowOf } from "../lib/overview-math";
+import { CHART_COLORS } from "@/constants/chart-colors";
 
 const UPCOMING_DAYS = 7;
 const TREND_DAYS = 30;
@@ -54,8 +55,8 @@ export function OverviewView() {
             data={overview.trendReels.length ? trend : []}
             xKey="day"
             series={[
-              { key: "views", label: t("metrics.views"), color: "#1d4ed8" },
-              { key: "reach", label: t("metrics.reach"), color: "#b45309" },
+              { key: "views", label: t("metrics.views"), color: CHART_COLORS.views },
+              { key: "reach", label: t("metrics.reach"), color: CHART_COLORS.reach },
             ]}
           />
         </section>

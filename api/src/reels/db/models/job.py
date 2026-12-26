@@ -21,6 +21,8 @@ class Job(Entity):
         Index("ix_jobs_type_status", "type", "status"),
         Index("ix_jobs_dedupe_key", "dedupe_key"),
         Index("ix_jobs_created_at", "created_at"),
+        Index("ix_jobs_status_locked_at", "status", "locked_at"),
+        Index("ix_jobs_status_created_at", "status", "created_at"),
         Index(
             "uq_jobs_dedupe_key_active",
             "dedupe_key",

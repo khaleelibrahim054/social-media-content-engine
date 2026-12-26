@@ -73,18 +73,18 @@ class ScenarioService:
                         hook,
                         length,
                         topic,
-                        now + timedelta(days=7 + i),
+                        now + timedelta(days=qa.QA_PLAN_ITEM_FIRST_DAY_OFFSET + i),
                         PlanItemSource.OWNER,
                         used=False,
                     )
                 )
-            for i, title in enumerate(("Weekend special", "Eid hampers")):
+            for i, title in enumerate(qa.QA_AGENT_PLAN_ITEMS):
                 await uow.plan_items.add(
                     page_id,
                     f"{qa.QA_PREFIX} {title}",
                     "",
                     "",
-                    30,
+                    qa.QA_AGENT_PLAN_ITEM_LENGTH_SEC,
                     "offers",
                     None,
                     PlanItemSource.AGENT,
@@ -112,7 +112,7 @@ class ScenarioService:
                 title=f"{qa.QA_PREFIX} {status.value.replace('_', ' ').title()} reel",
                 brief={"topic": "demo", "scenario": status.value},
                 status=status,
-                scheduled_at=now + timedelta(days=i - 3, hours=1),
+                scheduled_at=now + timedelta(days=i - qa.QA_REEL_DAY_OFFSET, hours=1),
                 current_version=1 if has_version else 0,
                 approved_version=1 if approved else None,
                 approved_by=reviewer_id if approved else None,

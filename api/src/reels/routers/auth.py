@@ -1,3 +1,5 @@
+from http import HTTPStatus
+
 from fastapi import APIRouter, Depends, Request, Response
 
 from reels.auth.authenticated import Authenticated
@@ -77,7 +79,7 @@ async def reset_password(
     return OkDto()
 
 
-@router.post(ME_TELEGRAM_LINK_PATH, response_model=LinkCodeDto, status_code=201)
+@router.post(ME_TELEGRAM_LINK_PATH, response_model=LinkCodeDto, status_code=HTTPStatus.CREATED)
 async def create_telegram_link_code(
     auth: Authenticated = Depends(require_permission()), container: Container = Depends(get_container)
 ) -> LinkCodeDto:

@@ -1,4 +1,5 @@
 import uuid
+from http import HTTPStatus
 
 from fastapi import APIRouter, Depends, Request
 
@@ -33,7 +34,7 @@ async def list_pages(container: Container = Depends(get_container)) -> list[Page
     return await container.page_service().list_pages()
 
 
-@router.post(PAGES_PATH, response_model=PageDto, status_code=201)
+@router.post(PAGES_PATH, response_model=PageDto, status_code=HTTPStatus.CREATED)
 async def create_page(
     body: PageWriteDto,
     auth: Authenticated = Depends(require_permission(Permission.PAGES_MANAGE)),
@@ -118,7 +119,7 @@ async def list_slots(page_id: uuid.UUID, container: Container = Depends(get_cont
     return unwrap(await container.page_service().list_slots(page_id))
 
 
-@router.post(PAGE_SLOTS_PATH, response_model=SlotDto, status_code=201)
+@router.post(PAGE_SLOTS_PATH, response_model=SlotDto, status_code=HTTPStatus.CREATED)
 async def create_slot(
     page_id: uuid.UUID,
     body: SlotWriteDto,

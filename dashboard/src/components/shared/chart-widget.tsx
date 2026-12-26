@@ -2,6 +2,7 @@
 
 import { Bar, BarChart, CartesianGrid, Legend, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { EmptyState } from "./state-notes";
+import { CHART_COLORS } from "@/constants/chart-colors";
 
 export interface ChartSeries {
   key: string;
@@ -24,9 +25,9 @@ export function ChartWidget({ kind, data, xKey, series, title, emptyMessage, hei
   if (data.length === 0) return <EmptyState message={emptyMessage} />;
   const common = (
     <>
-      <CartesianGrid strokeDasharray="3 3" stroke="#d4d4d4" />
-      <XAxis dataKey={xKey} tick={{ fontSize: 12, fill: "#404040" }} />
-      <YAxis tick={{ fontSize: 12, fill: "#404040" }} width={48} />
+      <CartesianGrid strokeDasharray="3 3" stroke={CHART_COLORS.grid} />
+      <XAxis dataKey={xKey} tick={{ fontSize: 12, fill: CHART_COLORS.axis }} />
+      <YAxis tick={{ fontSize: 12, fill: CHART_COLORS.axis }} width={48} />
       <Tooltip />
       <Legend />
     </>

@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from http import HTTPStatus
 
 from fastapi import APIRouter, Depends, Query
 
@@ -66,7 +67,7 @@ async def list_reels(
     return await container.reel_service().list_reels(f)
 
 
-@router.post(REELS_PATH, response_model=ReelDto, status_code=201)
+@router.post(REELS_PATH, response_model=ReelDto, status_code=HTTPStatus.CREATED)
 async def create_reel(
     body: ReelCreateDto,
     auth: Authenticated = Depends(require_permission(Permission.PLANS_MANAGE)),

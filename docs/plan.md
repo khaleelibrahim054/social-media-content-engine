@@ -239,7 +239,7 @@ Owner check on the VPS: none specific; Phase 8 E2E will exercise the screens aga
 
 ---
 
-- [ ] **Phase 8 — End-to-end and QA pass**
+- [x] **Phase 8 — End-to-end and QA pass**
 
 Playwright E2E against API + dashboard + worker + scheduler with every integration Fake and `seed-scenarios`: sign in
 as Owner and Reviewer; plan → generate → approve in dashboard → publish (Fake IG) → metrics visible; changes flow
@@ -252,6 +252,29 @@ Acceptance:
 - `autopilot/verify.sh` (now including E2E) green.
 
 Notes:
+
+Built: Playwright E2E that starts its own stack. `dashboard/e2e/stack.sh` (the `webServer`): resets the test database, migrates,
+creates the owner, runs `seed-scenarios`, starts API (port 8000), worker, scheduler (2 s tick) and `next start` (port 3100), every
+integration Fake. Specs (serial, one database): `01-access` (Owner on all 13 screens and Reviewer's limited menu / refused deep
+links / wrong password, each at 1280 px and 360 px), `02-connect-page` (Instagram + Telegram connection through the page editor,
+Fake tests pass), `03-publish-flow` (plan item → scheduler → generate → approve in the queue → Fake Instagram publish → metrics row
+with figures), `04-changes-and-calendar` (changes → version 2 with the comment applied; calendar drag → reschedule),
+`05-flow-screens-360` (queue, both reel details, metrics, calendar, plan at 360 px). Guards on every visited screen
+(`e2e/support/guards.ts`): console/page errors, failed requests, HTTP >= 400, any non-localhost request, raw locale keys,
+horizontal overflow. `dashboard/e2e/RUN_IN_VERIFY` added; `pnpm e2e` no longer passes with no tests.
+QA pass — fixed (each in `docs/decisions.md`): page profile contract (API returned snake_case/sparse, dashboard expected camelCase —
+the page editor crashed on seeded pages and could not save); endless failing `SendReminder` jobs for pages without a Telegram
+chat; six missing indexes (migration 0007); hard-coded status codes / seconds / seed offsets / chart colours; ffmpeg stdin and a
+timeout on the Fake renderer. Left open on purpose, in `docs/ideas.md`: nested-if refactors (incl. `begin_publish`), generation
+work-dir file names, role delete `window.confirm`.
+Files/areas: `dashboard/e2e/**`, `dashboard/playwright.config.ts`, `dashboard/package.json`, `dashboard/src/constants/chart-colors.ts`
+and the three chart users, `api/alembic/versions/20261226_0007_qa_indexes.py`, models `reel`/`feedback`/`job`,
+`api/src/reels/domain/page_profile.py`, `services/page_mapping.py`, `services/scheduler_service.py`, `services/auth_service.py`,
+`services/scenario_service.py`, `constants/{limits,scenarios}.py`, routers (HTTPStatus), `integrations/media/ffmpeg.py`,
+`integrations/renderer/fake.py`, tests `test_scheduler_service`, `test_phase2_api`; docs `decisions.md`, `ideas.md`, this file.
+Assumptions: the 2026-12-26 Phase 8 rows in `docs/decisions.md`. The plan-agent button ("Generate next 2 weeks") is clicked in the flow
+but its output is covered by the API tests (`test_planning_service`), not asserted in the browser. Owner check on the VPS: none;
+E2E needs the Playwright Chromium (`npx playwright install chromium`) wherever `verify.sh` runs.
 
 ---
 

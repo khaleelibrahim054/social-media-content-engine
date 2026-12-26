@@ -1,4 +1,5 @@
 import uuid
+from http import HTTPStatus
 
 from fastapi import APIRouter, Depends
 
@@ -26,7 +27,7 @@ async def list_plan_items(
     return unwrap(await container.plan_service().list_items(page_id))
 
 
-@router.post(PAGE_PLAN_PATH, response_model=PlanItemDto, status_code=201)
+@router.post(PAGE_PLAN_PATH, response_model=PlanItemDto, status_code=HTTPStatus.CREATED)
 async def create_plan_item(
     page_id: uuid.UUID,
     body: PlanItemWriteDto,
@@ -56,7 +57,7 @@ async def delete_plan_item(
     return OkDto()
 
 
-@router.post(PAGE_PLAN_GENERATE_PATH, response_model=OkDto, status_code=202)
+@router.post(PAGE_PLAN_GENERATE_PATH, response_model=OkDto, status_code=HTTPStatus.ACCEPTED)
 async def generate_plan(
     page_id: uuid.UUID,
     auth: Authenticated = Depends(require_permission(Permission.PLANS_MANAGE)),

@@ -29,3 +29,8 @@ QA_PLAN_ITEMS = (
     ("Behind the oven", "Show the craft", "5 a.m. in a Thrissur bakery", 25, "behind the scenes"),
     ("Unniyappam in 60 seconds", "Teach a recipe", "Why is your unniyappam hard?", 35, "recipes"),
 )
+
+QA_PLAN_ITEM_FIRST_DAY_OFFSET = 7  # plan items are planned a week out, one more day each
+QA_AGENT_PLAN_ITEMS = ("Weekend special", "Eid hampers")  # the first is already used
+QA_AGENT_PLAN_ITEM_LENGTH_SEC = 30
+QA_REEL_DAY_OFFSET = 3  # reels span from three days ago onwards, one status per day

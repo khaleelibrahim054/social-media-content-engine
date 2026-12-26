@@ -44,6 +44,19 @@ async def test_remind_upcoming_once(container: Container, clock: FixedClock, pag
     assert len(jobs) == 1 and jobs[0].payload["missed"] is False
 
 
+async def test_no_reminder_jobs_for_a_page_without_a_telegram_chat(
+    container: Container, clock: FixedClock
+) -> None:
+    silent = await make_page(container, slug="no-chat", telegram_chat_id=None)
+    await make_reel(container, silent.id, S.AWAITING_APPROVAL, clock.now() + timedelta(hours=2))
+    await make_reel(container, silent.id, S.AWAITING_APPROVAL, clock.now() - timedelta(minutes=5))
+    scheduler = container.scheduler_service()
+    rt = await container.settings_service().current()
+    assert await scheduler.remind_upcoming(rt) == 0  # it would fail on every tick otherwise
+    assert await scheduler.remind_missed() == 0
+    assert await jobs_of(container, JobType.SEND_REMINDER) == []
+
+
 async def test_no_second_reminder_after_one_was_sent(
     container: Container, clock: FixedClock, page: PageRecord
 ) -> None:

@@ -1,4 +1,5 @@
 import uuid
+from http import HTTPStatus
 
 from fastapi import APIRouter, Depends
 
@@ -24,7 +25,7 @@ async def list_roles(container: Container = Depends(get_container)) -> list[Role
     return await container.role_service().list_roles()
 
 
-@router.post(ROLES_PATH, response_model=RoleDto, status_code=201)
+@router.post(ROLES_PATH, response_model=RoleDto, status_code=HTTPStatus.CREATED)
 async def create_role(
     body: RoleWriteDto,
     auth: Authenticated = Depends(require_permission(Permission.ROLES_MANAGE)),

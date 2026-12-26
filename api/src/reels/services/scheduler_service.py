@@ -1,3 +1,4 @@
+import uuid
 from collections import Counter
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -94,6 +95,11 @@ class SchedulerService:
             await uow.commit()
         return count
 
+    @staticmethod
+    async def _pages_with_chat(uow: UnitOfWork) -> set[uuid.UUID]:
+        """Pages a reminder can be delivered to; for the others a reminder job would fail on every tick."""
+        return {p.id for p in await uow.pages.all_pages(active_only=False) if p.telegram_chat_id is not None}
+
     async def remind_upcoming(self, rt: RuntimeSettings) -> int:
         """AWAITING_APPROVAL reels within REMIND_BEFORE_HOURS of their slot, not yet reminded."""
         now = self._clock.now()
@@ -102,8 +108,9 @@ class SchedulerService:
                 [ReelStatus.AWAITING_APPROVAL], now + timedelta(hours=rt.remind_before_hours)
             )
             count = 0
+            chats = await self._pages_with_chat(uow)
             for reel in reels:
-                if reel.scheduled_at <= now or reel.reminder_sent_at is not None:
+                if reel.scheduled_at <= now or reel.reminder_sent_at is not None or reel.page_id not in chats:
                     continue
                 payload = {"reel_id": str(reel.id), "missed": False}
                 key = reel_key("remind", reel.id, reel.current_version)
@@ -117,7 +124,10 @@ class SchedulerService:
         async with self._uow() as uow:
             reels = await uow.reels.in_status_scheduled_before(WAITING, now)
             count = 0
+            chats = await self._pages_with_chat(uow)
             for reel in reels:
+                if reel.page_id not in chats:
+                    continue
                 if reel.reminder_sent_at is not None and reel.reminder_sent_at >= reel.scheduled_at:
                     continue
                 payload = {"reel_id": str(reel.id), "missed": True}

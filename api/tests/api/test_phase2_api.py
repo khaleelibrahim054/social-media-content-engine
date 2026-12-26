@@ -1,9 +1,13 @@
+import uuid
+
 import httpx
 
 from reels.constants.routes import API_PREFIX
 from reels.container import Container
 from tests.support.factories import OWNER_EMAIL, PASSWORD, make_user
 from tests.support.reels import PROFILE
+
+SPARSE_KEYS = {"about", "audience", "tone", "brand", "voice", "reel_length_sec"}
 
 
 async def _login(client: httpx.AsyncClient, container: Container) -> dict[str, str]:
@@ -66,3 +70,43 @@ async def test_routes_need_a_session_and_csrf(client: httpx.AsyncClient, contain
     assert (await client.get(f"{API_PREFIX}/pages")).status_code == 401
     await _login(client, container)
     assert (await client.post(f"{API_PREFIX}/pages", json={})).status_code == 403
+
+
+async def test_page_profile_is_camel_case_on_the_wire_and_complete(
+    client: httpx.AsyncClient, container: Container
+) -> None:
+    """The dashboard sends and reads camelCase; the stored profile stays snake_case for the runtime agent; a
+    stored profile without optional fields (as the seed scenarios write it) comes back with every default."""
+    h = await _login(client, container)
+    sent = {
+        "about": "Bakery",
+        "audience": "Families",
+        "tone": "warm",
+        "allowManglishWords": False,
+        "brand": {"primary": "#112233", "secondary": "#445566", "font": "Manjari"},
+        "voice": {"name": "Thara", "defaultEmotion": "happy", "style": None},
+        "reelLengthSec": {"min": 20, "max": 40},
+    }
+    created = await client.post(
+        f"{API_PREFIX}/pages",
+        json={"name": "[Claude QA] Wire", "slug": "qa-wire", "profile": sent},
+        headers=h,
+    )
+    assert created.status_code == 201, created.text
+    profile = created.json()["profile"]
+    assert profile["allowManglishWords"] is False and profile["voice"]["defaultEmotion"] == "happy"
+    assert profile["reelLengthSec"] == {"min": 20, "max": 40}
+    assert profile["contentPillars"] == [] and profile["doNot"] == [] and profile["assets"] == []
+    async with container.unit_of_work() as uow:
+        stored = await uow.pages.get(uuid.UUID(created.json()["id"]))
+    assert stored is not None
+    assert (
+        stored.profile["allow_manglish_words"] is False
+        and stored.profile["voice"]["default_emotion"] == "happy"
+    )
+    async with container.unit_of_work() as uow:
+        await uow.pages.update(stored.id, profile={k: v for k, v in PROFILE.items() if k in SPARSE_KEYS})
+        await uow.commit()
+    again = await client.get(f"{API_PREFIX}/pages/{stored.id}")
+    assert again.status_code == 200
+    assert again.json()["profile"]["hashtagsBase"] == [] and again.json()["profile"]["cta"] == ""

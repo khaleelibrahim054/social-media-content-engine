@@ -1,4 +1,5 @@
 import uuid
+from http import HTTPStatus
 
 from fastapi import APIRouter, Depends
 
@@ -29,7 +30,7 @@ async def list_users(container: Container = Depends(get_container)) -> list[User
     return await container.user_service().list_users()
 
 
-@router.post(USERS_PATH, response_model=ResetLinkDto, status_code=201)
+@router.post(USERS_PATH, response_model=ResetLinkDto, status_code=HTTPStatus.CREATED)
 async def create_user(
     body: UserCreateDto,
     auth: Authenticated = Depends(require_permission(Permission.USERS_MANAGE)),

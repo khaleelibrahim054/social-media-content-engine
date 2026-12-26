@@ -17,6 +17,7 @@ import { RankedReels } from "../components/ranked-reels";
 import { ReelMetricsTable } from "../components/reel-metrics-table";
 import { useMetrics } from "../hooks/use-metrics";
 import { skipRatePoints } from "../lib/metrics-math";
+import { CHART_COLORS } from "@/constants/chart-colors";
 
 const RANGES = [7, 30, 90] as const;
 
@@ -57,7 +58,7 @@ export function MetricsView() {
           emptyMessage={t("metrics.skip_chart.empty")}
           data={skipRatePoints(reels)}
           xKey="title"
-          series={[{ key: "skipRate", label: t("metrics.skip_rate_percent"), color: "#b91c1c" }]}
+          series={[{ key: "skipRate", label: t("metrics.skip_rate_percent"), color: CHART_COLORS.danger }]}
         />
       </div>
       <div className="mb-6 grid gap-3 md:grid-cols-2">
