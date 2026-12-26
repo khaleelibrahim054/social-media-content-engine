@@ -278,7 +278,7 @@ E2E needs the Playwright Chromium (`npx playwright install chromium`) wherever `
 
 ---
 
-- [ ] **Phase 9 — Deployment pack and runbook**
+- [x] **Phase 9 — Deployment pack and runbook**
 
 `deploy/`: Dockerfiles — `api` (one image for api/worker/scheduler/bot), `studio-runner` (worker image plus Node 22,
 Chromium deps, ffmpeg, Claude Code CLI, HyperFrames skills; runs the `GenerateReel`/`RegenerateReel`/`PlanWeek`
@@ -299,3 +299,8 @@ Acceptance:
 - verify green.
 
 Notes:
+
+- **Built**: `deploy/` — `api.Dockerfile` (api, worker, scheduler, bot, migrate), `studio-runner.Dockerfile` (Node 22, Chromium libs, ffmpeg, Claude Code, pinned HyperFrames + Chrome; runs only `GenerateReel`/`RegenerateReel`/`PlanWeek`), `tts-server.Dockerfile` (ONNX CPU, Mozhi via BuildKit secret), `dashboard.Dockerfile` (Next standalone), `docker-compose.prod.yml` (Caddy, Postgres 17, one-shot `migrate`, healthchecks, restart policies, volumes), `docker-compose.fake.yml` (smoke override on `:8080`), `Caddyfile`, `backup.sh` (14 days), `smoke.sh`, `.env.example`; root `Makefile` (`up down logs migrate create-admin backup tts-install smoke smoke-down`), `.dockerignore`; `docs/deployment.md` (sizing, Ubuntu, Docker, DNS, `.env`, Hugging Face, Claude auth, Telegram, Meta, first admin, backups, Live smoke checklist, troubleshooting).
+- **Code**: `reels worker --types` (`cli.py`, `container.py`, `jobs/runner.py`, `services/job_service.py`, `repositories/job_repository.py`, locale key `worker.unknown_job_type`); `dashboard/next.config.ts` `output: "standalone"`.
+- **Tests**: `tests/services/test_job_runner.py` (type-limited claim), `tests/test_deploy_pack.py` (every job type run by exactly one worker, deploy env keys known, Live modes, no secret values, files present).
+- **Not done here**: Docker is not available in the builder, so no image was built and `compose config` / `make smoke` were not run; the files were reviewed by hand (see decisions, 2026-12-26). **Owner must check**: `docker compose --env-file .env -f deploy/docker-compose.prod.yml config`, `make up`, `make smoke` on a machine with Docker, then the Live smoke checklist in `docs/deployment.md` §11. Likeliest fixes: the Mozhi package/secret step in `tts-server.Dockerfile`, `hyperframes browser ensure` in `studio-runner.Dockerfile`, named-volume ownership.
