@@ -213,7 +213,7 @@ Assumptions: 2026-12-26 rows in `docs/decisions.md`. Owner must check on the VPS
 
 ---
 
-- [ ] **Phase 7 — Dashboard**
+- [x] **Phase 7 — Dashboard**
 
 All screens in spec §11 with the kit (table widget, chart widget, video player, calendar with @dnd-kit, step dialog
 for the page editor), permissions from `/me` hide menu items/buttons, URL state for filters/tabs/modals, 360 px.
@@ -224,6 +224,18 @@ Acceptance:
 - verify green.
 
 Notes:
+Built every spec §11 screen as client components over the API: sign-in/reset, overview, calendar (week/month, @dnd-kit
+drag → reschedule), approval queue, reel detail (player per version, script diff, feedback, timeline, metrics),
+pages + step-dialog page editor (basics, profile, brand/voice, assets, slots, connections), plan, metrics (chart
+widget), jobs, users, roles, audit (CSV link), settings, profile (Telegram link). App shell hides menu items and
+refuses deep links by permission from `/me`; filters/tabs/modals are in the URL (nuqs).
+Areas: `dashboard/src/{app/(app),features/*,components/shared,components/ui,services,constants,lib}`,
+`dashboard/messages/en.json`, `dashboard/scripts/merge-messages.mjs`, tests `calendar`, `approvals`, `script-diff`,
+`page-editor`, `plan-view`, `admin-screens`.
+Assumptions: see the four 2026-12-26 Phase 7 rows in `docs/decisions.md` (no last success/failure per integration;
+fixed font list; plan reorder swaps times; known leftovers for the Phase 8 QA pass).
+Owner check on the VPS: none specific; Phase 8 E2E will exercise the screens against the API.
+
 
 ---
 

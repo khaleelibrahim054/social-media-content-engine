@@ -359,6 +359,7 @@ Phase 3 — `studio/` (HyperFrames template 1080×1920 with self-hosted Malayala
 Phase 4 — Telegram approval loop: `reels bot` (long polling), allow-listed chats, linked users (`/link <code>`), single-use expiring version-bound tokens, approve / changes (force-reply and `/comment`) / reschedule menu / drop, `/status`, `/queue`, button cleanup on new versions, Live Telegram client.
 Phase 5 — Live Instagram client, Live storage (local signed `/api/v1/media/<token>` route, S3), publish gate re-checked before `media_publish`, container/token/rate-limit error handling, metrics API with derived engagement.
 Phase 6 — Planning agent: `PlanWeek` with metrics/feedback/history summaries, validated all-or-nothing insertion into free slots, manual and MIN_PLANNED_AHEAD triggers.
-**Next:** Phase 7 — Dashboard (see `docs/plan.md`).
+Phase 7 — Dashboard: all spec §11 screens (shell with permission-gated menu/deep links, calendar with @dnd-kit, approvals, reel detail, page editor step dialog, plan, metrics, jobs, users, roles, audit, settings, profile), kit widgets, locale merge script; Vitest tests for drag→reschedule, approvals, editor validation.
+**Next:** Phase 8 — End-to-end and QA pass (see `docs/plan.md`).
 **Known, unaddressed:** Live integrations (Mozhi model, Telegram, Instagram, Claude runtime auth) are verified only on
 the VPS by the owner, following `docs/deployment.md`.

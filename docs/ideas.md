@@ -15,3 +15,4 @@ Proposals found while building. Nothing here is built until the owner moves it i
 - On a failed/ambiguous `media_publish` (crash window), look the post up by caption on the account's recent media before failing the reel. (Phase 5)
 - Warn on the Pages screen when `ig_token_expires_at` is within the refresh window and the last `RefreshIgToken` failed. (Phase 5)
 - Stream local media from disk (`FileResponse`) instead of loading whole files into memory, and keep the signed token out of access logs (move it to a query parameter or scrub the path in Caddy). (Phase 5 review)
+- Integration health: record and expose last success/failure time per integration (spec §11 Settings), via `GET /health/integrations`. (Phase 7)

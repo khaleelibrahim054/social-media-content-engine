@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
@@ -7,11 +9,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Icon } from "@/components/ui/icon";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ROUTES } from "@/constants/routes";
 import { t } from "@/lib/i18n";
 import { signInSchema, type SignInValues } from "../schema";
 import { useSignIn } from "../hooks/use-sign-in";
 
 export function SignInView() {
+  const router = useRouter();
   const { signIn, errorMessage } = useSignIn();
   const {
     register,
@@ -27,7 +31,9 @@ export function SignInView() {
           <CardDescription>{t("app.name")}</CardDescription>
         </CardHeader>
         <CardContent>
-          <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit((values) => signIn(values))}>
+          <form className="flex flex-col gap-4" noValidate onSubmit={handleSubmit(async (values) => {
+              if (await signIn(values)) router.replace(ROUTES.overview);
+            })}>
             <div className="flex flex-col gap-2">
               <Label htmlFor="email">{t("auth.email")}</Label>
               <Input id="email" type="email" autoComplete="email" aria-invalid={!!errors.email} {...register("email")} />
@@ -44,6 +50,9 @@ export function SignInView() {
               {isSubmitting ? t("auth.submitting") : t("auth.submit")}
             </Button>
           </form>
+          <p className="mt-4 text-sm">
+            <Link className="underline" href={ROUTES.resetPassword}>{t("auth.forgot")}</Link>
+          </p>
         </CardContent>
       </Card>
     </main>

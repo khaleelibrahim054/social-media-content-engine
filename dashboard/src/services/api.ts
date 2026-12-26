@@ -23,19 +23,21 @@ export const setUnauthorizedHandler = (handler: (() => void) | null): void => {
 interface RequestOptions {
   method?: string;
   body?: unknown;
+  file?: File;
 }
 
 export const apiClient = async <T>(path: string, options: RequestOptions = {}): Promise<ApiResult<T>> => {
   const method = (options.method ?? "GET").toUpperCase();
   const headers: Record<string, string> = { Accept: "application/json" };
   if (options.body !== undefined) headers["Content-Type"] = "application/json";
+  if (options.file) headers["Content-Type"] = options.file.type || "application/octet-stream";
   if (!SAFE_METHODS.includes(method) && csrfToken) headers[CSRF_HEADER] = csrfToken;
 
   const response = await fetch(path, {
     method,
     headers,
     credentials: "include",
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    body: options.file ?? (options.body === undefined ? undefined : JSON.stringify(options.body)),
   });
 
   if (response.status === 401) onUnauthorized?.();
@@ -49,4 +51,11 @@ export const apiClient = async <T>(path: string, options: RequestOptions = {}): 
     ok: false,
     error: { status: response.status, errorKey: payload.errorKey ?? "error.unknown", message: payload.message ?? "" },
   };
+};
+
+/** SWR fetcher: resolves with the data, throws the `ApiError` otherwise. */
+export const apiFetcher = async <T>(path: string): Promise<T> => {
+  const result = await apiClient<T>(path);
+  if (!result.ok) throw result.error;
+  return result.data;
 };
