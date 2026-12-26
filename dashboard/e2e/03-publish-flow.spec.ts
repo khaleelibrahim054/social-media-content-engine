@@ -36,8 +36,8 @@ test("plan → generate → approve in the dashboard → publish (Fake Instagram
   // Metrics: collected from the Fake Instagram after publishing.
   await expect(async () => {
     await page.goto("/metrics");
-    await expect(page.getByRole("link", { name: TITLE })).toBeVisible({ timeout: 8_000 });
-  }).toPass({ timeout: 90_000, intervals: [3_000] });
+    await expect(page.getByRole("link", { name: TITLE })).toBeVisible({ timeout: 20_000 }); // the API can be slow
+  }).toPass({ timeout: 3 * 60_000, intervals: [3_000] });
   // The Fake Instagram reports 1000+ views for every reel; the row shows real figures, not zeros.
   const row = page.getByRole("row").filter({ has: page.getByRole("link", { name: TITLE }) });
   await expect(row.getByRole("cell").nth(2)).toHaveText(/^[1-9][\d,.\s]*$/);

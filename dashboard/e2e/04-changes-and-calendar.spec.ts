@@ -39,7 +39,11 @@ test("requesting changes stores the comment and creates version 2, sent for appr
   await expectClean(page, seen, "reel detail with two versions");
 });
 
-test("dragging a reel to another day on the calendar reschedules it", async ({ page }) => {
+test.describe("calendar", () => {
+  // A tall viewport keeps the whole month grid on screen: the mouse drag needs the drop cell visible.
+  test.use({ viewport: { width: 1280, height: 1800 } });
+
+  test("dragging a reel to another day on the calendar reschedules it", async ({ page }) => {
   expect(reelId).not.toBe("");
   const seen = watch(page);
   await signIn(page, OWNER);
@@ -74,4 +78,5 @@ test("dragging a reel to another day on the calendar reschedules it", async ({ p
   await page.goto(`/reels/${reelId}`);
   await expect(page.getByText(toDay).first()).toBeVisible();
   await expectClean(page, seen, "reel after calendar reschedule");
+});
 });
