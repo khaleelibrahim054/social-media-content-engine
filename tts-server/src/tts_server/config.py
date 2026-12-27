@@ -21,6 +21,8 @@ class Settings(BaseSettings):
     tts_emotions: str = "neutral,happy,sad,angry"
     tts_styles: str = "news"
     max_text_chars: int = 600
+    # Service-account JSON key file (preferred) or an API key; one of the two.
+    google_tts_credentials_file: str = ""
     google_tts_api_key: str = ""
     google_tts_url: str = "https://texttospeech.googleapis.com/v1"
     google_tts_language: str = "ml-IN"

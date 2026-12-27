@@ -113,6 +113,8 @@ services:
         required: false
     volumes:
       - models:/models
+      # Google service-account key (TTS_PROVIDER=google): put it at <repo>/secrets/google-tts.json
+      - ../secrets:/secrets:ro
 
   dashboard:
     <<: *restart

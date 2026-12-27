@@ -55,7 +55,7 @@ def test_load_fails_on_bad_key() -> None:
 
 
 def test_load_fails_without_key_or_mapping() -> None:
-    with pytest.raises(GoogleTtsError, match="GOOGLE_TTS_API_KEY"):
+    with pytest.raises(GoogleTtsError, match="GOOGLE_TTS_CREDENTIALS_FILE or GOOGLE_TTS_API_KEY"):
         GoogleTtsEngine(SETTINGS.model_copy(update={"google_tts_api_key": ""})).load()
     unmapped = SETTINGS.model_copy(update={"tts_voices": "Thara,Mira"})
     with pytest.raises(GoogleTtsError, match="Mira"):
@@ -96,3 +96,31 @@ def test_app_with_google_provider() -> None:
         }
         r = c.post("/synthesize", json={"text": "25", "voice": "Thara", "emotion": "happy"})
     assert r.status_code == 200 and r.headers["content-type"] == "audio/wav"
+
+
+@respx.mock
+def test_service_account_token_is_sent_as_bearer() -> None:
+    route = respx.get(f"{URL}/voices").mock(return_value=httpx.Response(200, json=VOICES))
+    no_key = SETTINGS.model_copy(update={"google_tts_api_key": ""})
+    GoogleTtsEngine(no_key, token_provider=lambda: "[Claude QA] token").load()
+    headers = route.calls.last.request.headers
+    assert headers["Authorization"] == "Bearer [Claude QA] token"
+    assert "X-Goog-Api-Key" not in headers
+
+
+def test_missing_credentials_file_is_reported(tmp_path) -> None:
+    settings = SETTINGS.model_copy(
+        update={"google_tts_api_key": "", "google_tts_credentials_file": str(tmp_path / "no.json")}
+    )
+    with pytest.raises(GoogleTtsError, match="not found"):
+        GoogleTtsEngine(settings).load()
+
+
+def test_bad_credentials_file_is_reported(tmp_path) -> None:
+    bad = tmp_path / "sa.json"
+    bad.write_text("{}")
+    settings = SETTINGS.model_copy(
+        update={"google_tts_api_key": "", "google_tts_credentials_file": str(bad)}
+    )
+    with pytest.raises(GoogleTtsError, match="service account file"):
+        GoogleTtsEngine(settings).load()

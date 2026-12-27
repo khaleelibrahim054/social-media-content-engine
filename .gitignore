@@ -25,6 +25,7 @@ test-results/
 .pnpm-store/
 
 # runtime data
+/secrets/
 /storage/
 /api/storage/
 work/

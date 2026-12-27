@@ -57,18 +57,21 @@ changing it run `make up` again (it rebuilds `tts-server`).
 
 ### Option A — Google Cloud Text-to-Speech (`TTS_PROVIDER=google`, the default in `deploy/.env.example`)
 
-1. <https://console.cloud.google.com> → create (or pick) a project → enable billing → **APIs & Services → Library**
-   → enable **Cloud Text-to-Speech API**.
-2. **APIs & Services → Credentials → Create credentials → API key**. Edit it → *API restrictions* → restrict to
-   **Cloud Text-to-Speech API**. Put it in `.env` as `GOOGLE_TTS_API_KEY=`.
-3. `.env`: `TTS_PROVIDER=google`, `TTS_MODEL_VERSION=google-ml-IN`. List the Malayalam voices:
-   `curl -s -H "X-Goog-Api-Key: $KEY" "https://texttospeech.googleapis.com/v1/voices?languageCode=ml-IN"`.
-   Map every app voice in `TTS_VOICES` (default `Thara`) to one of them, e.g.
-   `GOOGLE_TTS_VOICE_MAP=Thara=ml-IN-Wavenet-A`. To offer more voices set e.g. `TTS_VOICES=Thara,Mira` and
-   `GOOGLE_TTS_VOICE_MAP=Thara=ml-IN-Wavenet-A,Mira=ml-IN-Wavenet-B`.
-4. `make up`, then check `… exec tts-server curl -s localhost:8100/health` shows `"provider":"google","model_loaded":true`
-   (otherwise `error` says what is wrong: key, API not enabled, or an unknown voice name).
-   No `HF_TOKEN` and no `make tts-install` are needed. Emotions are accepted but Google `ml-IN` voices ignore them.
+1. <https://console.cloud.google.com> → project → billing on → **APIs & Services → Library** → enable
+   **Cloud Text-to-Speech API**.
+2. **Credentials → Create credentials → Service account** → name `ml-reels-tts` → Done (no role needed) → open it →
+   **Keys → Add key → Create new key → JSON**.
+3. Copy the file to the server as `<repo>/secrets/google-tts.json` (`/secrets/` is git-ignored; compose mounts it
+   read-only at `/secrets`): `scp key.json user@server:/opt/ml-reels-agent/secrets/google-tts.json`, then on the
+   server `chmod 700 secrets && chmod 600 secrets/google-tts.json && sudo chown -R 1000:1000 secrets` (the container
+   user is uid 1000). Delete the downloaded copy.
+4. `.env`: `TTS_PROVIDER=google`, `TTS_MODEL_VERSION=google-ml-IN`,
+   `GOOGLE_TTS_CREDENTIALS_FILE=/secrets/google-tts.json`, and map every app voice in `TTS_VOICES` (default `Thara`)
+   to a Google `ml-IN` voice: `GOOGLE_TTS_VOICE_MAP=Thara=ml-IN-Wavenet-A`. (An API key in `GOOGLE_TTS_API_KEY`
+   works instead of the file.)
+5. `make up`, then `… exec tts-server curl -s localhost:8100/health` shows `"provider":"google","model_loaded":true`.
+   If not, `error` names the problem; an unknown voice lists the available ones. No `HF_TOKEN` and no
+   `make tts-install` are needed. Emotions are accepted but Google `ml-IN` voices ignore them.
 
 ### Option B — Mozhi (self-hosted, `TTS_PROVIDER=mozhi`, ≥ 8 GB RAM)
 

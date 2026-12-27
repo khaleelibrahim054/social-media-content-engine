@@ -1,6 +1,7 @@
 """Google Cloud Text-to-Speech over REST (no Google SDK). The only file that talks to Google.
 
-Docs: POST {url}/text:synthesize, GET {url}/voices?languageCode=ml-IN; API key in `X-Goog-Api-Key`.
+Docs: POST {url}/text:synthesize, GET {url}/voices?languageCode=ml-IN. Auth: a service-account JSON
+file (GOOGLE_TTS_CREDENTIALS_FILE -> `Authorization: Bearer`) or an API key (`X-Goog-Api-Key`).
 LINEAR16 responses are base64 WAV (with header). Google `ml-IN` voices have no emotion or style
 control, so those arguments are accepted and not sent.
 """
@@ -11,6 +12,7 @@ import httpx
 import numpy as np
 
 from tts_server.config import Settings
+from tts_server.google_credentials import TokenProvider, service_account_token_provider
 from tts_server.wav import WavFormatError, read_wav
 
 KEY_HEADER = "X-Goog-Api-Key"
@@ -22,23 +24,46 @@ class GoogleTtsError(RuntimeError):
 
 
 class GoogleTtsEngine:
-    def __init__(self, settings: Settings, transport: httpx.BaseTransport | None = None):
+    def __init__(
+        self,
+        settings: Settings,
+        transport: httpx.BaseTransport | None = None,
+        token_provider: TokenProvider | None = None,
+    ):
         self._settings = settings
         self._transport = transport
+        self._token = token_provider
         self._voice_map = settings.google_voice_map
+
+    def _auth_headers(self) -> dict[str, str]:
+        if self._token is not None:
+            return {"Authorization": f"Bearer {self._token()}"}
+        return {KEY_HEADER: self._settings.google_tts_api_key}
 
     def _client(self) -> httpx.Client:
         return httpx.Client(
             base_url=self._settings.google_tts_url.rstrip("/"),
-            headers={KEY_HEADER: self._settings.google_tts_api_key},
+            headers=self._auth_headers(),
             timeout=self._settings.google_tts_timeout_sec,
             transport=self._transport,
         )
 
-    def load(self) -> None:
-        """Check the key and that every configured voice is mapped to an existing Google voice."""
+    def _setup_auth(self) -> None:
+        if self._token is not None:
+            return
+        path = self._settings.google_tts_credentials_file
+        if path:
+            try:
+                self._token = service_account_token_provider(path)
+            except Exception as exc:  # missing file, bad JSON, google-auth not installed
+                raise GoogleTtsError(f"cannot use service account file: {exc}") from exc
+            return
         if not self._settings.google_tts_api_key:
-            raise GoogleTtsError("GOOGLE_TTS_API_KEY is not set")
+            raise GoogleTtsError("set GOOGLE_TTS_CREDENTIALS_FILE or GOOGLE_TTS_API_KEY")
+
+    def load(self) -> None:
+        """Check the credentials and that every app voice maps to an existing Google voice."""
+        self._setup_auth()
         unmapped = [v for v in self._settings.voices if v not in self._voice_map]
         if unmapped:
             raise GoogleTtsError(f"no GOOGLE_TTS_VOICE_MAP entry for voice(s) {unmapped}")
@@ -77,7 +102,11 @@ class GoogleTtsEngine:
 
     def _request(self, method: str, path: str, **kwargs: object) -> dict:
         try:
-            with self._client() as client:
+            client_ctx = self._client()
+        except Exception as exc:  # token refresh failed
+            raise GoogleTtsError(f"Google auth failed: {exc}") from exc
+        try:
+            with client_ctx as client:
                 response = client.request(method, path, **kwargs)  # type: ignore[arg-type]
         except httpx.HTTPError as exc:
             raise GoogleTtsError(f"Google TTS not reachable: {exc!r}") from exc
