@@ -25,7 +25,8 @@ test-results/
 .pnpm-store/
 
 # runtime data
-storage/
+/storage/
+/api/storage/
 work/
 /models/
 /tts-server/models/

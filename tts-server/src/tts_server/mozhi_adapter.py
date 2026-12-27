@@ -6,18 +6,17 @@ Assumed interfaces (spec section 7): `from mozhi_tts import MozhiONNX`,
 """
 
 import importlib
-import io
 import os
 import shutil
 import subprocess
 import tempfile
-import wave
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 
 from tts_server.config import Settings
+from tts_server.wav import WavFormatError, read_wav
 
 CLI_NAME = "mozhi-tts"
 ONNX_MODULE = "mozhi_tts"
@@ -75,20 +74,13 @@ class MozhiEngine:
                 cmd += ["--style", style]
             cmd += ["--", text]  # text last: a leading "-" is never an option
             subprocess.run(cmd, check=True, timeout=CLI_TIMEOUT_SEC, capture_output=True)
-            return _read_wav(out.read_bytes())
+            try:
+                return read_wav(out.read_bytes())
+            except WavFormatError as exc:
+                raise MozhiLoadError(str(exc)) from exc
 
     def voices(self) -> list[str]:
         return self._settings.voices
 
     def emotions(self) -> list[str]:
         return self._settings.emotions
-
-
-def _read_wav(data: bytes) -> tuple[np.ndarray, int]:
-    with wave.open(io.BytesIO(data), "rb") as src:
-        rate, width, channels = src.getframerate(), src.getsampwidth(), src.getnchannels()
-        frames = src.readframes(src.getnframes())
-    if width != 2:
-        raise MozhiLoadError("unsupported WAV sample width")
-    pcm = np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
-    return pcm.reshape(-1, channels).mean(axis=1), rate

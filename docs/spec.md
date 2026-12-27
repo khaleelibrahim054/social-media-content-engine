@@ -193,7 +193,8 @@ Python package installs with `pip install git+https://huggingface.co/nuhmanpk/mo
 `mozhi-tts "<text>" -o out.wav --voice Thara --emotion happy [--style news]`; an ONNX export
 `nuhmanpk/mozhi-tts-onnx` runs without PyTorch (~5.2 GB download) via
 `MozhiONNX.from_pretrained(dir)` → `audio, sr = tts(text, voice=..., emotion=...)`. Support `MOZHI_BACKEND=onnx|torch`
-(default `onnx` for CPU VPS). Text normalisation before TTS: numbers → Malayalam words (unit-tested). The builder
+(default `onnx` for CPU VPS). The engine is selectable with `TTS_PROVIDER=mozhi|google` (Google Cloud Text-to-Speech `ml-IN`
+over REST; app voice names map to Google voices via `GOOGLE_TTS_VOICE_MAP`); only the chosen provider is installed. Text normalisation before TTS: numbers → Malayalam words (unit-tested). The builder
 cannot download the model; write the server against these interfaces, keep the model call in one adapter file, and
 test with the adapter mocked. The owner verifies it on the VPS (`docs/deployment.md`).
 

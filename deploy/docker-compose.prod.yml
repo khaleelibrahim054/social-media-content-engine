@@ -104,6 +104,8 @@ services:
     build:
       context: ..
       dockerfile: deploy/tts-server.Dockerfile
+      args:
+        TTS_PROVIDER: ${TTS_PROVIDER:-mozhi}
       secrets: [hf_token]
     image: ml-reels-agent/tts-server
     env_file:

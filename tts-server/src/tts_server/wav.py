@@ -1,4 +1,4 @@
-"""Float samples -> 16-bit PCM WAV bytes."""
+"""Float samples <-> 16-bit PCM WAV bytes."""
 
 import io
 import wave
@@ -18,3 +18,18 @@ def encode_wav(samples: np.ndarray, sample_rate: int) -> bytes:
         out.setframerate(sample_rate)
         out.writeframes(pcm.tobytes())
     return buffer.getvalue()
+
+
+class WavFormatError(ValueError):
+    pass
+
+
+def read_wav(data: bytes) -> tuple[np.ndarray, int]:
+    """16-bit PCM WAV bytes -> mono float samples in [-1, 1] and the sample rate."""
+    with wave.open(io.BytesIO(data), "rb") as src:
+        rate, width, channels = src.getframerate(), src.getsampwidth(), src.getnchannels()
+        frames = src.readframes(src.getnframes())
+    if width != 2:
+        raise WavFormatError("unsupported WAV sample width")
+    pcm = np.frombuffer(frames, dtype="<i2").astype(np.float32) / 32768.0
+    return pcm.reshape(-1, channels).mean(axis=1), rate

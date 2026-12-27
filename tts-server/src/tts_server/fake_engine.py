@@ -13,6 +13,9 @@ class FakeEngine:
         self._emotions = emotions or ["neutral"]
         self.calls: list[tuple[str, str, str, str | None]] = []
 
+    def load(self) -> None:
+        return None
+
     def synthesize(
         self, text: str, voice: str, emotion: str, style: str | None
     ) -> tuple[np.ndarray, int]:

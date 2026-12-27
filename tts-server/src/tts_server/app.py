@@ -10,7 +10,7 @@ from pydantic import BaseModel
 
 from tts_server.config import Settings
 from tts_server.engine import SpeechEngine
-from tts_server.mozhi_adapter import MozhiEngine
+from tts_server.engine_factory import build_engine
 from tts_server.normalise import normalise
 from tts_server.wav import encode_wav
 
@@ -34,10 +34,10 @@ def create_app(settings: Settings, engine: SpeechEngine | None = None) -> FastAP
         app.state.engine = engine
         app.state.load_error = None
         if engine is None:
-            mozhi = MozhiEngine(settings)
             try:
-                await run_in_threadpool(mozhi.load)
-                app.state.engine = mozhi
+                built = build_engine(settings)
+                await run_in_threadpool(built.load)
+                app.state.engine = built
             except Exception as exc:
                 app.state.load_error = str(exc)
         yield
@@ -49,9 +49,11 @@ def create_app(settings: Settings, engine: SpeechEngine | None = None) -> FastAP
         loaded = app.state.engine is not None
         body: dict[str, object] = {
             "status": "ok" if loaded else "error",
-            "backend": settings.mozhi_backend,
+            "provider": settings.tts_provider,
             "model_loaded": loaded,
         }
+        if settings.tts_provider == "mozhi":
+            body["backend"] = settings.mozhi_backend
         if not loaded:
             body["error"] = app.state.load_error or "model not loaded"
         return JSONResponse(body, status_code=200 if loaded else 503)

@@ -26,7 +26,12 @@ def body(**kw):
 
 def test_health_and_voices_fake() -> None:
     with TestClient(create_app(SETTINGS, FakeEngine())) as c:
-        assert c.get("/health").json() == {"status": "ok", "backend": "onnx", "model_loaded": True}
+        assert c.get("/health").json() == {
+            "status": "ok",
+            "provider": "mozhi",
+            "model_loaded": True,
+            "backend": "onnx",
+        }
         assert c.get("/voices").json() == {
             "voices": ["Thara"],
             "emotions": ["neutral", "happy"],
@@ -119,7 +124,9 @@ def test_health_503_when_package_missing(monkeypatch) -> None:
 
 def test_settings_defaults() -> None:
     s = Settings(_env_file=None)
+    assert s.tts_provider == "mozhi"
     assert s.mozhi_backend == "onnx"
+    assert s.google_voice_map == {"Thara": "ml-IN-Wavenet-A"}
     assert s.voices == ["Thara"]
     assert s.emotions == ["neutral", "happy", "sad", "angry"]
     assert s.max_text_chars == 600

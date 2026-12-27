@@ -9,7 +9,8 @@ One Linux VPS, Docker Compose. Services: `caddy` (HTTPS), `postgres`, `migrate` 
 
 ## 1. VPS size
 
-CPU-only ONNX Mozhi needs **≥ 8 GB RAM** (the model is ~5.2 GB on disk); Chromium rendering and Claude Code add more.
+With `TTS_PROVIDER=google` (section 6, option A) the voice runs at Google and **4 GB RAM / 2 vCPU / 40 GB SSD** is
+enough. With `TTS_PROVIDER=mozhi`: CPU-only ONNX Mozhi needs **≥ 8 GB RAM** (the model is ~5.2 GB on disk); Chromium rendering and Claude Code add more.
 Recommended: **4 vCPU / 16 GB RAM / 80 GB SSD**, Ubuntu 24.04 LTS. Generation runs one reel at a time
 (`GENERATE_CONCURRENCY=1`), so more CPUs mainly make renders faster.
 
@@ -49,7 +50,29 @@ the file). Every other setting has a default in `api/src/reels/config.py`; `api/
 into `.env` only to change it. On a server the API **refuses to start** with Fake integrations, placeholder secrets or a
 localhost `PUBLIC_BASE_URL` — read `make logs s=api` if it exits.
 
-## 6. Mozhi voice (Hugging Face)
+## 6. Malayalam voice provider
+
+Pick one in `.env` with `TTS_PROVIDER`. Only the chosen provider is installed in the `tts-server` image; after
+changing it run `make up` again (it rebuilds `tts-server`).
+
+### Option A — Google Cloud Text-to-Speech (`TTS_PROVIDER=google`, the default in `deploy/.env.example`)
+
+1. <https://console.cloud.google.com> → create (or pick) a project → enable billing → **APIs & Services → Library**
+   → enable **Cloud Text-to-Speech API**.
+2. **APIs & Services → Credentials → Create credentials → API key**. Edit it → *API restrictions* → restrict to
+   **Cloud Text-to-Speech API**. Put it in `.env` as `GOOGLE_TTS_API_KEY=`.
+3. `.env`: `TTS_PROVIDER=google`, `TTS_MODEL_VERSION=google-ml-IN`. List the Malayalam voices:
+   `curl -s -H "X-Goog-Api-Key: $KEY" "https://texttospeech.googleapis.com/v1/voices?languageCode=ml-IN"`.
+   Map every app voice in `TTS_VOICES` (default `Thara`) to one of them, e.g.
+   `GOOGLE_TTS_VOICE_MAP=Thara=ml-IN-Wavenet-A`. To offer more voices set e.g. `TTS_VOICES=Thara,Mira` and
+   `GOOGLE_TTS_VOICE_MAP=Thara=ml-IN-Wavenet-A,Mira=ml-IN-Wavenet-B`.
+4. `make up`, then check `… exec tts-server curl -s localhost:8100/health` shows `"provider":"google","model_loaded":true`
+   (otherwise `error` says what is wrong: key, API not enabled, or an unknown voice name).
+   No `HF_TOKEN` and no `make tts-install` are needed. Emotions are accepted but Google `ml-IN` voices ignore them.
+
+### Option B — Mozhi (self-hosted, `TTS_PROVIDER=mozhi`, ≥ 8 GB RAM)
+
+Set `TTS_PROVIDER=mozhi` and `TTS_MODEL_VERSION=mozhi-v1` in `.env`, then:
 
 1. Create a Hugging Face account, open `https://huggingface.co/nuhmanpk/mozhi-tts-v1` and `…/mozhi-tts-onnx`, accept the terms.
 2. Create a **read** token (Settings → Access Tokens) and set `HF_TOKEN=` in `.env`.
@@ -127,7 +150,8 @@ Tick each box in order; stop at the first failure and use section 12.
 | --- | --- |
 | `api` exits at start | `make logs s=api`: Fake mode / placeholder secret / localhost `PUBLIC_BASE_URL` / missing `APP_ENCRYPTION_KEY` — fix `.env`, `make up` |
 | Caddy has no certificate | DNS not pointing here yet, ports 80/443 closed (`ufw`, provider firewall); `make logs s=caddy` |
-| `tts-server` unhealthy, `model_loaded: false` | `make tts-install` not run, the HF terms not accepted or `HF_TOKEN` wrong; the error is in `/health` |
+| `tts-server` unhealthy with `provider: google` | the `error` in `/health`: `GOOGLE_TTS_API_KEY` wrong or not allowed for Text-to-Speech, API not enabled/billing off, or a `GOOGLE_TTS_VOICE_MAP` name Google does not have |
+| `tts-server` unhealthy, `model_loaded: false` (mozhi) | `make tts-install` not run, the HF terms not accepted or `HF_TOKEN` wrong; the error is in `/health` |
 | Build of `tts-server` fails on the secret | `HF_TOKEN` must be in `.env` and `make` (it passes `--env-file .env`); the Mozhi package URL/name may have changed — see `tts-server/README.md` |
 | Jobs stay Queued | Generation types are taken only by `studio-runner`, the rest by `worker`: `make logs s=studio-runner` |
 | Render fails / boxes (□) | `hyperframes doctor` inside `studio-runner`; fonts live in `studio/template/fonts`; reel detail → job error |
